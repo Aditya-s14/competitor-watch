@@ -209,13 +209,14 @@ function headline() {
 function company(id) {
   const p = D.current[id].prices, all = p.flatMap(x => x.prices);
   const subs = p.filter(x => x.kind === "subscription"), coins = p.filter(x => x.kind === "coin_pack");
-  const model = !p.length ? "No prices captured yet" : coins.length > subs.length
-    ? "Sells coins to unlock episodes" : "Sells subscriptions";
+  const mixed = Math.min(coins.length, subs.length) >= 3;
+  const model = !p.length ? "No prices captured yet" : mixed ? "Sells subscriptions and coin packs"
+    : coins.length > subs.length ? "Sells coins to unlock episodes" : "Sells subscriptions";
   const monthly = subs.filter(x => x.per_month).flatMap(x => x.per_month.map(v => [v, x.label])).sort((a, b) => a[0] - b[0])[0];
   const flat = subs.find(x => !x.months);
   const v = fact(id, "ios_version"), apps = D.portfolio[id] || [], flag = apps.find(a => a.flagship);
   const cheapestCoin = coins.length ? Math.min(...coins.flatMap(x => x.prices)) : null;
-  const sellsCoins = coins.length > subs.length;
+  const sellsCoins = coins.length > subs.length && !mixed;
   const hero = !p.length ? ["–", "no prices captured yet"]
     : sellsCoins ? [inr(cheapestCoin), "for the smallest coin pack"]
     : monthly ? [inr(monthly[0]), "a month, on " + monthly[1]] : [inr(Math.min(...all)), "cheapest purchase"];

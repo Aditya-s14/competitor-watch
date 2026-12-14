@@ -20,7 +20,7 @@ website = "https://kukufm.com/"
 news_query = '"Kuku FM" OR "KukuFM"'
 # Named regexes run against the visible text of the website. Group 1 is the value.
 [company.web_patterns]
-trial_offer = '(\d+ Day Free Trial[^!.]{0,80}?₹\s?\d+)'
+trial_offer = '(\d+ Day Free Trial[^!.]{0,80}?[₹$]\s?\d+)'
 
 [[company]]
 id = "pocketfm"

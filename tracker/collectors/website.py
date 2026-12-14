@@ -27,7 +27,11 @@ def parse(page, patterns):
         m = re.search(pattern, text, re.I)
         if m:
             value = re.sub(r"\s+", " ", m.group(1 if m.groups() else 0)).strip()
-            facts.append(fact("offer", f"web:{name}", name.replace("_", " ").capitalize(), value))
+            # Sites show another offer to visitors abroad; keep the two apart so a
+            # run from a different country is not read as the offer changing.
+            abroad = bool(re.search(r"[$€£]", value))
+            facts.append(fact("offer", f"web:{name}" + (":intl" if abroad else ""),
+                              name.replace("_", " ").capitalize() + (" (seen from abroad)" if abroad else ""), value))
     return facts
 
 

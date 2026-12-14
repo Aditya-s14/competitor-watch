@@ -7,6 +7,7 @@ from pathlib import Path
 
 from . import insights
 from .config import DATA, DOCS
+from .pipeline import UNSEEN_DAYS
 
 TEMPLATE = Path(__file__).with_name("dashboard.html")
 
@@ -21,11 +22,25 @@ def build(cfg, db):
     for c in companies:
         cid = c["id"]
         facts, prices, apps = {}, [], []
+        # Price lists and offers are samples (see pipeline.UNSEEN_DAYS): the current
+        # list is everything seen recently, each item at its latest price.
+        recent = {}
+        for row in db.execute(
+                "SELECT facts FROM snapshots WHERE company=? AND status='ok' AND origin='live' AND "
+                "julianday(COALESCE(last_seen, observed_at)) >= (SELECT MAX(julianday(observed_at)) "
+                "FROM snapshots WHERE company=? AND status='ok') - ? ORDER BY observed_at",
+                (cid, cid, UNSEEN_DAYS)):
+            for f in json.loads(row["facts"]):
+                if f["key"].startswith(("iap:", "web:")):
+                    recent[f["key"]] = f
         for row in db.execute(
                 "SELECT s.* FROM snapshots s JOIN (SELECT source, MAX(observed_at) m FROM snapshots "
                 "WHERE company=? AND status='ok' GROUP BY source) t "
                 "ON s.source=t.source AND s.observed_at=t.m WHERE s.company=?", (cid, cid)):
-            for f in json.loads(row["facts"]):
+            latest = json.loads(row["facts"])
+            for f in latest + [f for k, f in recent.items()
+                               if k[:4] == {"appstore_page": "iap:", "website": "web:"}.get(row["source"])
+                               and k not in {x["key"] for x in latest}]:
                 if f["key"].startswith("app:"):
                     apps.append({"id": f["key"][4:], "name": f["value"], **(f.get("detail") or {})})
                 elif f["key"].startswith("iap:"):

@@ -14,28 +14,57 @@ def now_iso():
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
 
+# The App Store shows a sample of an app's in-app purchases, and the sample
+# differs between requests and between the places a request comes from. A
+# website can likewise show a different offer per country. So one absence is
+# not news: an item counts as gone only after this many days unseen.
+UNSEEN_DAYS = 30
+
+
+def _days(a, b):
+    return (datetime.fromisoformat(b) - datetime.fromisoformat(a)).days
+
+
 def replay(db, company, source):
     """Derive changes from consecutive good snapshots. Idempotent: a change is
     unique on (company, source, key, type, effective_at), so replaying history
     never duplicates and never re-alerts."""
     snaps = store.ok_snapshots(db, company, source)
-    added, last_seen = [], {}
+    added, seen, gone = [], {}, set()   # seen: key -> (value, when last seen, fact)
     for prev, cur in zip(snaps, snaps[1:]):
-        old_facts = json.loads(prev["facts"])
+        old_facts, cur_facts = json.loads(prev["facts"]), json.loads(cur["facts"])
         prev_seen = prev["last_seen"] or prev["observed_at"]
         for f in old_facts:
-            last_seen[f["key"]] = (f["value"], prev_seen)
-        for c in differ.diff(source, old_facts, json.loads(cur["facts"])):
-            c.update(company=company, effective_at=cur["observed_at"],
-                     previous_at=prev_seen, origin=cur["origin"],
+            seen[f["key"]] = (f["value"], prev_seen, f)
+        found = []
+        for c in differ.diff(source, old_facts, cur_facts):
+            key, sampled = c["key"], c["key"].startswith(("iap:", "web:"))
+            if sampled and c["new"] is None:
+                continue  # missing from one sample; handled by the unseen rule below
+            was = seen.get(key)
+            if sampled and c["old"] is None and was and was[0] == c["new"] and key not in gone:
+                continue  # same item, same price, back in the sample
+            if sampled and c["old"] is None and was and was[0] != c["new"]:
+                # Back at another price: a re-price, compared with when it was last seen.
+                again = differ.diff(source, [was[2]], [f for f in cur_facts if f["key"] == key])[0]
+                c.update(again, previous_at=was[1], summary=again["summary"] + ", since last seen")
+            elif sampled and c["old"] is None and was:
+                c["summary"] = f"{c['label']} back on the price list, at {differ.rupees(c['new'])}"
+            gone.discard(key)
+            found.append(c)
+        here = {f["key"] for f in cur_facts}
+        for key, (value, when, f) in seen.items():
+            if (key.startswith("iap:") and key not in here and key not in gone
+                    and _days(when, cur["observed_at"]) >= UNSEEN_DAYS):
+                gone.add(key)
+                c = differ.diff(source, [f], [])[0]
+                c.update(previous_at=when, severity="low",
+                         summary=f"{c['label']} ({differ.rupees(value)}) not seen on the list since {when[:10]}")
+                found.append(c)
+        for c in found:
+            c.setdefault("previous_at", prev_seen)
+            c.update(company=company, effective_at=cur["observed_at"], origin=cur["origin"],
                      notified=0 if cur["origin"] == "live" else 1)
-            # An item that dropped off Apple's top list and came back at another
-            # price is a re-price, not a new item: compare with when it was last seen.
-            was = last_seen.get(c["key"])
-            if c["change_type"] == "iap_listed" and was and was[0] != c["new"]:
-                kind, severity, pct, summary = differ._pricing(c["key"], c["label"], was[0], c["new"])
-                c.update(change_type=kind, severity=severity, delta_pct=pct, old=was[0],
-                         previous_at=was[1], summary=f"{summary}, back on the list")
             if store.add_change(db, c):
                 added.append(c)
     return added

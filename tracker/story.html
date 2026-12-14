@@ -113,7 +113,8 @@ svg .ring { stroke: var(--page); stroke-width: 2.5; }
 .scene-ruler .ruler .m { animation: land 620ms var(--ease) both; animation-delay: calc(var(--i) * 28ms); }
 @keyframes land { from { transform: translateY(-28px) scale(.4); } to { transform: none; } }
 .focus-coin .sub, .focus-sub .coin { opacity: .12; }
-.focus-coin .lab-coin, .focus-sub .lab-sub { opacity: 1; }
+.focus-coin .lab-coin, .focus-sub .lab-sub, .focus-mix .lab-sub { opacity: 1; }
+.who-0 .l1 .m, .who-1 .l0 .m { opacity: .12; } .who-0 .l1 .lab, .who-1 .l0 .lab { opacity: 0; }
 .time .m { opacity: .2; }
 .focus-price0 .price.c0, .focus-price1 .price.c1 { opacity: 1; }
 
@@ -237,7 +238,16 @@ function chapters() {
 
   C.forEach((c, ci) => {
     const p = prices(c.id), coins = p.filter(x => x.kind === "coin_pack"), subs = p.filter(x => x.kind === "subscription");
-    if (coins.length > subs.length) {
+    if (Math.min(coins.length, subs.length) >= 3) {   // a real range of both kinds
+      const v = subs.flatMap(x => x.prices), cv = coins.flatMap(x => x.prices);
+      const m = subs.find(x => x.months === 1 && x.prices.length === 1), y = subs.find(x => x.months === 12 && x.prices.length === 1);
+      const perMonth = m && y ? Math.round(y.prices[0] / 12) : null;
+      out.push({scene: "ruler", focus: "mix", who: ci, fig: perMonth ? inr(perMonth) : inr(Math.min(...v)),
+        cap: perMonth ? `a month on ${c.name}'s yearly plan` : `${c.name}'s cheapest subscription`,
+        h: `${esc(c.name)} sells both ways`,
+        p: [`It sells <b>${subs.length} subscriptions</b>, from ${inr(Math.min(...v))} to ${inr(Math.max(...v))}, and <b>${coins.length} coin packs</b>, from ${inr(Math.min(...cv))} to ${inr(Math.max(...cv))}.` +
+            (perMonth ? ` The yearly plan works out to ${inr(perMonth)} a month, ${Math.round((1 - y.prices[0] / 12 / m.prices[0]) * 100)}% less than paying monthly.` : "")]});
+    } else if (coins.length > subs.length) {
       const v = coins.flatMap(x => x.prices);
       out.push({scene: "ruler", focus: "coin", who: ci, fig: inr(Math.min(...v)), cap: `${c.name}'s smallest coin pack`,
         h: `${esc(c.name)} sells small`,
@@ -302,13 +312,13 @@ function ruler() {
     const marks = prices(c.id).flatMap(p => p.prices.map(v => ({v, p}))).sort((m, o) => m.v - o.v);
     const coins = marks.filter(m => m.p.kind === "coin_pack").map(m => m.v), subs = marks.filter(m => m.p.kind === "subscription");
     const m1 = subs.find(m => m.p.months === 1 && m.p.prices.length === 1), y1 = subs.find(m => m.p.months === 12 && m.p.prices.length === 1);
-    return `<text class="ink" x="${L}" y="${y - 28}">${esc(c.name)}</text><line class="grid" x1="${L}" x2="${R}" y1="${y}" y2="${y}"/>` +
+    return `<g class="l${i}"><text class="ink" x="${L}" y="${y - 28}">${esc(c.name)}</text><line class="grid" x1="${L}" x2="${R}" y1="${y}" y2="${y}"/>` +
       marks.map(({v, p}) => p.kind === "coin_pack"
         ? `<circle class="m coin r${k}" style="--i:${n++}" cx="${x(v).toFixed(1)}" cy="${y}" r="7"/>`
         : `<circle class="m sub ring f${k}" style="--i:${n++}" cx="${x(v).toFixed(1)}" cy="${y}" r="9"/>`).join("") +
       (coins.length > subs.length ? `<text class="fig-s lab lab-coin" x="${L}" y="${y + 34}">${coins.length} coin packs, ${inr(Math.min(...coins))} to ${inr(Math.max(...coins))}</text>` : "") +
       (m1 ? `<text class="fig-s lab lab-sub" x="${x(m1.v)}" y="${y + 34}" text-anchor="middle">${inr(m1.v)} monthly</text>` : "") +
-      (y1 ? `<text class="fig-s lab lab-sub" x="${R}" y="${y + 34}" text-anchor="end">${inr(y1.v)} yearly</text>` : ""); }).join("");
+      (y1 ? `<text class="fig-s lab lab-sub" x="${R}" y="${y + 34}" text-anchor="end">${inr(y1.v)} yearly</text>` : "") + "</g>"; }).join("");
   return `<svg viewBox="0 0 ${W} 252" role="img" aria-label="Every current price for both companies on one scale">${lanes}
     ${ticks.map(v => `<text x="${x(v)}" y="244" text-anchor="${v === 0 ? "start" : v === max ? "end" : "middle"}">${inr(v)}</text>`).join("")}</svg>`;
 }
@@ -381,7 +391,7 @@ let active = -1, raf = 0;
 function show(i) {
   if (i === active) return; active = i;
   const s = steps[i];
-  stageEl.className = `stage scene-${s.scene} focus-${s.focus}`;
+  stageEl.className = `stage scene-${s.scene} focus-${s.focus} who-${s.who ?? "both"}`;
   document.body.dataset.who = s.who ?? "both";
   els.forEach((el, n) => el.classList.toggle("on", n === i));
   [...rail.children].forEach((b, n) => b.classList.toggle("on", n === i));

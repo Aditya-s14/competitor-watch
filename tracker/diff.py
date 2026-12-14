@@ -39,7 +39,7 @@ def _pricing(key, label, old, new):
     is_iap = key.startswith("iap:")
     if old is None:
         kind = "iap_listed" if is_iap else "added"
-        return kind, "medium", None, f"{label} now listed at {rupees(new)}"
+        return kind, "medium", None, f"{label} first seen on the price list, at {rupees(new)}"
     if new is None:
         kind = "iap_delisted" if is_iap else "removed"
         return kind, "medium", None, f"{label} ({rupees(old)}) no longer listed"

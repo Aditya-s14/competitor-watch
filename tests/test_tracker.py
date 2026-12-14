@@ -139,6 +139,23 @@ class Safety(unittest.TestCase):
         kinds = [(c["change_type"], c["delta_pct"]) for c in pipeline.replay(db, "x", "appstore_page")]
         self.assertEqual(kinds, [("iap_delisted", None), ("price_increase", 18.3)])
 
+    def test_item_missing_from_one_sample_is_not_a_change(self):
+        # The App Store shows a different sample of purchases per request.
+        db = store.connect(Path(tempfile.mkdtemp()) / "t.db")
+        item = lambda key, price: {"category": "pricing", "key": key, "label": key, "value": [price], "detail": None}
+        a, b, c = item("iap:yearly", 899.0), item("iap:quarterly", 349.0), item("iap:coins", 39.0)
+        for when, facts in [("2026-12-01", [a, b]), ("2026-12-02", [a, c]), ("2026-12-03", [a, b])]:
+            store.add_snapshot(db, 1, "x", "appstore_page", when, "live", "ok", facts)
+        got = [(x["change_type"], x["key"]) for x in pipeline.replay(db, "x", "appstore_page")]
+        self.assertEqual(got, [("iap_listed", "iap:coins")])  # first sighting only; no drop, no return
+
+    def test_offer_seen_from_abroad_is_kept_apart(self):
+        pattern = {"trial_offer": r"(\d+ Day Free Trial[^!.]{0,80}?[₹$]\s?\d+)"}
+        home = by_key(website.parse("<p>Unlock 3 Day Free Trial for just ₹1!</p>", pattern))
+        away = by_key(website.parse("<p>Unlock 7 Day Free Trial for just $2!</p>", pattern))
+        self.assertIn("web:trial_offer", home)
+        self.assertEqual(list(away), ["web:trial_offer:intl"])
+
 
 LOOKUP = json.dumps({"results": [
     {"wrapperType": "artist", "artistName": "Maker"},

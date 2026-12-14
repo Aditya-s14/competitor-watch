@@ -6,7 +6,7 @@ An automated system that tracks competitor pricing and product updates for two d
 
 **[Open the dashboard](https://aditya-s14.github.io/competitor-watch/docs/)** &nbsp;|&nbsp; **[Read it as a scroll story](https://aditya-s14.github.io/competitor-watch/docs/story.html)** &nbsp;|&nbsp; [![Daily run](https://github.com/Aditya-s14/competitor-watch/actions/workflows/track.yml/badge.svg)](https://github.com/Aditya-s14/competitor-watch/actions/workflows/track.yml)
 
-| 8 | 4 years | 5 to 7 s | 0 | 23 |
+| 8 | 4 years | 5 to 7 s | 0 | 25 |
 |:-:|:-:|:-:|:-:|:-:|
 | public sources | of price history | per full run | packages or API keys | tests |
 
@@ -24,8 +24,8 @@ python3 -m unittest discover tests
 These sentences are written by the system itself, from data collected on 14 Dec 2026. They appear at the top of the dashboard and of every alert:
 
 > - The company behind Kuku FM launched 2 new apps in the last 60 days: Kuku Aiva (19 Nov) and Kumiyo (5 Dec).
-> - Kuku TV now out-ranks Kuku FM itself for App Store revenue: #18 against #50 among top-grossing Entertainment apps.
-> - Pocket FM is the #11 top-grossing Entertainment app on India's App Store. Kuku FM is #50.
+> - Kuku TV now out-ranks Kuku FM itself for App Store revenue: #18 against #47 among top-grossing Entertainment apps.
+> - Pocket FM is the #11 top-grossing Entertainment app on India's App Store. Kuku FM is #47.
 > - Kuku FM lists Quarterly Premium at 3 different prices (₹299, ₹499, ₹699), which points to price testing or to tiers sharing one name.
 
 Price history, rebuilt from archived copies of each App Store page back to January 2022:
@@ -40,7 +40,7 @@ Price history, rebuilt from archived copies of each App Store page back to Janua
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/prices-dark.jpg"><img src="docs/img/prices-light.jpg" alt="A chapter of the story: Pocket FM's two price rises as tags above a timeline"></picture>
 
-The two monetise differently. Kuku FM sells subscriptions (₹99 monthly, ₹899 yearly, which is ₹75 a month). Pocket FM sells coins to unlock episodes: eight of its nine top purchases are coin packs from ₹9, with one ₹129 subscription.
+The two monetise differently. Pocket FM sells coins to unlock episodes: eight of its nine purchases are coin packs from ₹9, with one ₹129 subscription. Kuku FM sells both ways: five subscriptions (₹99 monthly, ₹899 yearly, which is ₹75 a month) and, since 2024, eight coin packs from ₹9 to ₹399, the model its rival is built on.
 
 Read together, the data says something no single pricing page would: Kuku is raising subscription prices on its audio app while its growth has moved to a newer video app and a run of fresh launches, and Pocket FM out-earns it on the App Store with small, frequent coin purchases.
 
@@ -99,7 +99,7 @@ flowchart TD
 | [tracker/store.py](tracker/store.py) | SQLite schema |
 | [tracker/report.py](tracker/report.py), [tracker/dashboard.html](tracker/dashboard.html), [tracker/story.html](tracker/story.html) | Dashboard, story page, exports, digest |
 | [tracker/notify.py](tracker/notify.py) | Digest delivery |
-| [tests/test_tracker.py](tests/test_tracker.py) | 23 tests on parsers, diff rules, insight rules and safety behaviour |
+| [tests/test_tracker.py](tests/test_tracker.py) | 25 tests on parsers, diff rules, insight rules and safety behaviour |
 
 ## Design decisions
 
@@ -115,7 +115,9 @@ flowchart TD
 | Medium | An item entered or left the price list; a new price point under an existing name; positioning text changed; a release whose notes describe something new |
 | Low | Routine "bug fixes" release |
 
-**Apple lists only top in-app purchases.** An item leaving the list may mean it became less popular, not that it was withdrawn, so that is medium, not high. When an item returns at a different price it is compared with the last time it was seen. That rule is what caught Pocket Premium going from ₹109 to ₹129 across a gap.
+**A price list is a sample, not a catalogue.** The first run on GitHub's servers proved this the hard way: asked from another network, the same India App Store page returned a different set of Kuku FM's purchases, and the company website showed its overseas trial offer ("7 days for $2") instead of the Indian one ("3 days for ₹1"). Compared naively, that was twelve changes, none of them real. So one absence is never news. An item is reported the first time it is ever seen, re-priced when it comes back at another price, and marked as gone only after 30 days unseen. The current price list is everything seen in the last 30 days at its latest price, which means runs from different places now add to the picture instead of contradicting each other. Offers seen from abroad are kept under their own name.
+
+**Apple lists only top in-app purchases.** An item leaving the list may mean it became less popular, not that it was withdrawn, so even after 30 days unseen that is low severity. When an item returns at a different price it is compared with the last time it was seen. That rule is what caught Pocket Premium going from ₹109 to ₹129 across a gap.
 
 **Findings are rules, not a language model.** Each sentence comes from a small function with a stated condition (a sibling app out-ranking the flagship, a plan listed at three or more prices, an app launched in the last 60 days). They cost nothing to run, give the same answer every time, and each one opens the rows it was computed from. Ranks are only compared within one category.
 
@@ -177,7 +179,8 @@ Alerts are marked as sent only after delivery succeeds, so a failed post is retr
 ## Limits
 
 - Prices are App Store India list prices. In-app prices can differ on Android, on the web, or per user through experiments and promotions; Google Play exposes only a price band.
-- Apple shows the top ten or so purchases, not the full catalogue.
+- Apple shows a sample of about ten purchases per request, not the full catalogue. The tracker accumulates samples over 30 days, so a rarely shown item can still be missed.
+- The scheduled run is on GitHub's servers outside India, so the website is read as an overseas visitor sees it. The Indian trial offer is refreshed only by a run from India.
 - Revenue rank is iOS only and is a rank, not a revenue figure. On Android-heavy audiences it understates scale.
 - Rank and rating history starts on the first live run; only price history could be backfilled.
 - Archived history is as dense as the Internet Archive's captures.
