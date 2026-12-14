@@ -1,4 +1,16 @@
 effective_at,previous_at,company,category,change_type,severity,item,old,new,delta_pct,source,origin,summary
+2026-12-14T07:20:59+00:00,2026-12-14T06:38:44+00:00,Kuku FM,offer,offer_removed,medium,Trial offer,"""3 Day Free Trial of exclusive premium membership for just \u20b91""",null,,website,live,Offer withdrawn: 3 Day Free Trial of exclusive premium membership for just ₹1
+2026-12-14T07:20:59+00:00,2026-12-14T06:38:44+00:00,Kuku FM,pricing,iap_delisted,medium,Quarterly Premium,"[299.0, 499.0, 699.0]",null,,appstore_page,live,"Quarterly Premium (₹299, ₹499, ₹699) no longer listed"
+2026-12-14T07:20:59+00:00,2026-12-14T06:38:44+00:00,Kuku FM,pricing,iap_delisted,medium,Free Trial Quarterly Premium,"[399.0, 699.0]",null,,appstore_page,live,"Free Trial Quarterly Premium (₹399, ₹699) no longer listed"
+2026-12-14T07:20:59+00:00,2026-12-14T06:38:44+00:00,Kuku FM,pricing,iap_delisted,medium,Free Trial Quarterly,[349.0],null,,appstore_page,live,Free Trial Quarterly (₹349) no longer listed
+2026-12-14T07:20:59+00:00,2026-12-14T06:38:44+00:00,Kuku FM,pricing,iap_listed,medium,800 coins + 1600 coins free,null,[399.0],,appstore_page,live,800 coins + 1600 coins free now listed at ₹399
+2026-12-14T07:20:59+00:00,2026-12-14T06:38:44+00:00,Kuku FM,pricing,iap_listed,medium,80 coins + 90 coins free,null,[39.0],,appstore_page,live,80 coins + 90 coins free now listed at ₹39
+2026-12-14T07:20:59+00:00,2026-12-14T06:38:44+00:00,Kuku FM,pricing,iap_delisted,medium,80 coins + 40 coins free,[39.0],null,,appstore_page,live,80 coins + 40 coins free (₹39) no longer listed
+2026-12-14T07:20:59+00:00,2026-12-14T06:38:44+00:00,Kuku FM,pricing,iap_listed,medium,400 coins + 600 coins free,null,[199.0],,appstore_page,live,400 coins + 600 coins free now listed at ₹199
+2026-12-14T07:20:59+00:00,2026-12-14T06:38:44+00:00,Kuku FM,pricing,iap_listed,medium,40 coins + 40 coins free,null,[19.0],,appstore_page,live,40 coins + 40 coins free now listed at ₹19
+2026-12-14T07:20:59+00:00,2026-12-14T06:38:44+00:00,Kuku FM,pricing,iap_listed,medium,40 coins + 25 coins free,null,[19.0],,appstore_page,live,40 coins + 25 coins free now listed at ₹19
+2026-12-14T07:20:59+00:00,2026-12-14T06:38:44+00:00,Kuku FM,pricing,iap_listed,medium,20 coins + 20 coins free,null,[9.0],,appstore_page,live,20 coins + 20 coins free now listed at ₹9
+2026-12-14T07:20:59+00:00,2026-12-14T06:38:44+00:00,Kuku FM,pricing,iap_listed,medium,10 Coin,null,[99.0],,appstore_page,live,10 Coin now listed at ₹99
 2026-12-14T05:56:27+00:00,2026-11-22T02:01:21+00:00,Pocket FM,product,release,medium,iOS app version,"""3.47.0""","""3.47.1""",,appstore_page,live,iOS release 3.47.1: A refreshed Store: explore coins and plans more easily with an updated layout. Download your invoices: easily download invoices for your transactions. Trailers 
 2026-12-14T05:56:27+00:00,2026-11-29T14:21:05+00:00,Kuku FM,product,release,low,iOS app version,"""3.8.5""","""3.8.6""",,appstore_page,live,"iOS release 3.8.6: We update the app regularly to fix bugs, optimize performance and improve the experience. Thanks for using KukuFM!"
 2026-11-29T14:21:05+00:00,2026-10-07T01:33:14+00:00,Kuku FM,product,release,low,iOS app version,"""3.7.0""","""3.8.5""",,appstore_page,wayback,"iOS release 3.8.5: We update the app regularly to fix bugs, optimize performance and improve the experience. Thanks for using KukuFM!"

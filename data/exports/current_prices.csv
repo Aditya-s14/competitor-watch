@@ -1,13 +1,13 @@
 company,item,type,billing_months,price_inr,per_month_inr
 Kuku FM,Premium Monthly,subscription,1,99.0,99
-Kuku FM,Quarterly Premium,subscription,3,299.0,100
-Kuku FM,Quarterly Premium,subscription,3,499.0,166
-Kuku FM,Quarterly Premium,subscription,3,699.0,233
-Kuku FM,Free Trial Quarterly,subscription,3,349.0,116
-Kuku FM,Free Trial Quarterly Premium,subscription,3,399.0,133
-Kuku FM,Free Trial Quarterly Premium,subscription,3,699.0,233
 Kuku FM,Premium Yearly,subscription,12,899.0,75
-Kuku FM,80 coins + 40 coins free,coin_pack,,39.0,
+Kuku FM,20 coins + 20 coins free,coin_pack,,9.0,
+Kuku FM,40 coins + 40 coins free,coin_pack,,19.0,
+Kuku FM,40 coins + 25 coins free,coin_pack,,19.0,
+Kuku FM,80 coins + 90 coins free,coin_pack,,39.0,
+Kuku FM,10 Coin,coin_pack,,99.0,
+Kuku FM,400 coins + 600 coins free,coin_pack,,199.0,
+Kuku FM,800 coins + 1600 coins free,coin_pack,,399.0,
 Pocket FM,Buy Pocket Premium,subscription,,129.0,
 Pocket FM,Purchase coins worth ₹9,coin_pack,,9.0,
 Pocket FM,Purchase coins worth ₹19,coin_pack,,19.0,
