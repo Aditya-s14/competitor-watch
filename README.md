@@ -2,6 +2,8 @@
 
 An automated system that tracks competitor pricing and product updates for two direct rivals in Indian audio entertainment. Every day it collects from public sources, stores what changed, and turns the data into a short list of findings, a dashboard, CSV exports and an alert.
 
+**See it live:** [dashboard](https://aditya-s14.github.io/competitor-watch/) and [the same data as a scroll story](https://aditya-s14.github.io/competitor-watch/story.html).
+
 It runs on the Python standard library alone (3.9 or newer): no packages to install, no API keys, no server.
 
 ```
