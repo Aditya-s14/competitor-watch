@@ -46,8 +46,16 @@ def demo(cfg):
     store.add_snapshot(db, None, cid, "appstore_page", "2099-01-01T00:00:00+00:00", "live", "ok", facts)
     print(f"SIMULATED: pretending the next scrape shows {target['label']} at "
           f"₹{target['value'][0]} instead of ₹{was:.0f}\n")
-    for c in pipeline.replay(db, cid, "appstore_page"):
-        print(f"  {c['severity'].upper():<6} {c['change_type']:<15} {c['summary']}")
+    apps = store.ok_snapshots(db, cid, "portfolio")
+    if apps:
+        listed = json.loads(apps[-1]["facts"]) + [{
+            "category": "product", "key": "app:0", "label": "Example Shorts", "value": "Example Shorts",
+            "detail": {"released": "2099-01-01", "genre": "Entertainment"}}]
+        store.add_snapshot(db, None, cid, "portfolio", "2099-01-01T00:00:00+00:00", "live", "ok", listed)
+        print("SIMULATED: pretending a new app called Example Shorts appears on its developer account\n")
+    for source in ("appstore_page", "portfolio"):
+        for c in pipeline.replay(db, cid, source):
+            print(f"  {c['severity'].upper():<6} {c['change_type']:<15} {c['summary']}")
 
 
 def main():

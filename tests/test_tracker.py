@@ -4,8 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tracker import pipeline, store
-from tracker.collectors import appstore, news, playstore, website
+from tracker import insights, pipeline, store
+from tracker.collectors import appstore, news, playstore, portfolio, website
 from tracker.diff import diff, health
 
 MODERN = '''<ul><li><div class="text-pair svelte-1"><span>Premium Monthly</span> <span>₹&nbsp;99</span> </div></li>
@@ -138,6 +138,64 @@ class Safety(unittest.TestCase):
             store.add_snapshot(db, 1, "x", "appstore_page", when, "live", "ok", facts)
         kinds = [(c["change_type"], c["delta_pct"]) for c in pipeline.replay(db, "x", "appstore_page")]
         self.assertEqual(kinds, [("iap_delisted", None), ("price_increase", 18.3)])
+
+
+LOOKUP = json.dumps({"results": [
+    {"wrapperType": "artist", "artistName": "Maker"},
+    {"wrapperType": "software", "trackId": 1, "trackName": "Radio: Stories", "releaseDate": "2021-06-13T07:00:00Z",
+     "primaryGenreName": "Entertainment", "primaryGenreId": 6016, "userRatingCount": 900},
+    {"wrapperType": "software", "trackId": 2, "trackName": "Radio TV", "releaseDate": "2026-12-05T08:00:00Z",
+     "primaryGenreName": "Entertainment", "primaryGenreId": 6016, "userRatingCount": 3}]})
+
+
+class Portfolio(unittest.TestCase):
+    def test_apps_are_facts_and_ranks_are_metrics(self):
+        f = by_key(portfolio.parse(LOOKUP, lambda app, genre: (84, 18) if app == "2" else (None, 50)))
+        self.assertEqual(f["app:2"]["detail"], {"released": "2026-12-05", "genre": "Entertainment"})
+        self.assertEqual((f["gross_genre_rank:2"]["category"], f["gross_genre_rank:2"]["value"]), ("metric", 18))
+        self.assertIsNone(f["gross_rank:1"]["value"])  # outside the chart
+
+    def test_new_app_on_developer_account_is_a_high_severity_launch(self):
+        both = portfolio.parse(LOOKUP)
+        before = [x for x in both if not x["key"].endswith(":2")]
+        (c,) = diff("portfolio", before, both)
+        self.assertEqual((c["change_type"], c["severity"]), ("app_launched", "high"))
+        self.assertIn("Radio TV", c["summary"])
+
+
+class Insights(unittest.TestCase):
+    def view(self):
+        app = lambda i, name, released, flagship, rank: {
+            "id": i, "name": name, "released": released, "genre": "Entertainment", "flagship": flagship,
+            "ratings": 1, "gross": None, "gross_genre": rank}
+        plan = lambda label, prices, months: {"label": label, "prices": prices, "kind": "subscription",
+                                              "months": months, "per_month": None}
+        return {"generated_at": "2026-12-14T00:00:00+00:00",
+                "companies": [{"id": "a", "name": "Radio"}, {"id": "b", "name": "Rival"}],
+                "portfolio": {"a": [app("1", "Radio: Stories", "2021-06-13", True, 50),
+                                    app("2", "Radio TV: Dramas", "2026-12-05", False, 18)],
+                              "b": [app("3", "Rival", "2020-01-01", True, 11)]},
+                "current": {"a": {"prices": [plan("Monthly", [99.0], 1), plan("Yearly", [899.0], 12),
+                                             plan("Quarterly", [299.0, 499.0, 699.0], 3)]},
+                            "b": {"prices": [plan("Premium", [129.0], None)]}}}
+
+    def test_rules_fire_on_the_right_evidence(self):
+        v, a = self.view(), {"id": "a", "name": "Radio"}
+        self.assertIn("launched a new app in the last 60 days: Radio TV (5 Dec)", insights.launches(v, a)[1])
+        self.assertIn("#18 against #50", insights.sibling_outearns(v, a)[1])
+        self.assertIn("Rival is the #11", insights.earnings_gap(v)[1])
+        self.assertIn("₹75 a month, 24% less", insights.yearly_saving(v, a)[1])
+        self.assertIn("3 different prices", insights.price_test(v, a)[1])
+
+    def test_rules_stay_silent_without_evidence(self):
+        v, b = self.view(), {"id": "b", "name": "Rival"}
+        self.assertEqual([insights.launches(v, b), insights.sibling_outearns(v, b),
+                          insights.yearly_saving(v, b), insights.price_test(v, b)], [None] * 4)
+
+    def test_only_the_strongest_few_are_shown(self):
+        top = insights.build(self.view(), limit=2)
+        self.assertEqual(len(top), 2)
+        self.assertIn("launched", top[0]["text"])
 
 
 class Config(unittest.TestCase):

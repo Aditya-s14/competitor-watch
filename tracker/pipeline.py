@@ -1,6 +1,6 @@
 """Orchestration: collect -> archive -> snapshot -> diff -> record."""
 import json
-import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 from . import diff as differ
@@ -22,11 +22,12 @@ def replay(db, company, source):
     added, last_seen = [], {}
     for prev, cur in zip(snaps, snaps[1:]):
         old_facts = json.loads(prev["facts"])
+        prev_seen = prev["last_seen"] or prev["observed_at"]
         for f in old_facts:
-            last_seen[f["key"]] = (f["value"], prev["observed_at"])
+            last_seen[f["key"]] = (f["value"], prev_seen)
         for c in differ.diff(source, old_facts, json.loads(cur["facts"])):
             c.update(company=company, effective_at=cur["observed_at"],
-                     previous_at=prev["observed_at"], origin=cur["origin"],
+                     previous_at=prev_seen, origin=cur["origin"],
                      notified=0 if cur["origin"] == "live" else 1)
             # An item that dropped off Apple's top list and came back at another
             # price is a re-price, not a new item: compare with when it was last seen.
@@ -40,64 +41,88 @@ def replay(db, company, source):
     return added
 
 
+def _collect(job):
+    company, source, collector, settings = job
+    try:
+        return job, collector(company, settings), None
+    except Exception as e:  # one dead source must not sink the run
+        return job, None, f"{type(e).__name__}: {e}"[:300]
+
+
 def run(cfg, db, only=None, log=print):
     settings = cfg["settings"]
     started = now_iso()
     stamp = started.replace(":", "").replace("-", "")[:15]
     run_id = db.execute("INSERT INTO runs(started_at,mode) VALUES(?,?)", (started, "live")).lastrowid
-    totals = {"ok": 0, "suspect": 0, "error": 0, "changes": 0, "news": 0}
+    totals = {"ok": 0, "suspect": 0, "error": 0, "changes": 0, "news": 0, "stored": 0}
+    jobs = []
     for company in cfg["company"]:
         if only and company["id"] not in only:
             continue
+        jobs += [(company, source, collector, settings)
+                 for source, (collector, needs) in SOURCES.items() if company.get(needs)]
+        if company.get("news_query"):
+            jobs.append((company, "news", news.collect, settings))
+
+    # Fetching is all waiting on the network, so do it at once; the database
+    # is then written from this thread only.
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(_collect, jobs))
+
+    for (company, source, _, _), result, error in results:
         cid = company["id"]
-        for source, (collector, needs) in SOURCES.items():
-            if not company.get(needs):
+        if source == "news":
+            if error:
+                log(f"  {cid:<9} news           error    [{error}]")
                 continue
-            try:
-                url, raw, facts = collector(company, settings)
-                raw_path, digest = archive(cid, source, stamp, raw)
-                status, error = differ.health(source, facts)
-            except Exception as e:  # one dead source must not sink the run
-                url = raw_path = digest = None
-                facts, status, error = [], "error", f"{type(e).__name__}: {e}"[:300]
-            store.add_snapshot(db, run_id, cid, source, started, "live", status,
-                               facts, error, url, raw_path, digest)
-            totals[status] += 1
-            for f in facts:
-                if f["category"] == "metric":
+            seen_before = db.execute("SELECT COUNT(*) FROM news WHERE company=?", (cid,)).fetchone()[0]
+            fresh = 0
+            for i in result[2]:
+                fresh += db.execute(
+                    "INSERT OR IGNORE INTO news(company,title,url,publisher,published_at,tags,"
+                    "first_seen,is_new) VALUES(?,?,?,?,?,?,?,?)",
+                    (cid, i["title"], i["url"], i["publisher"], i["published_at"],
+                     ",".join(i["tags"]), started, 1 if seen_before else 0)).rowcount
+            totals["news"] += fresh if seen_before else 0
+            log(f"  {cid:<9} {'news':<14} ok       {len(result[2]):>2} items  {fresh} new")
+            continue
+
+        url, raw, facts = result or (None, None, [])
+        status, error = ("error", error) if error else differ.health(source, facts)
+        totals[status] += 1
+        for f in facts:
+            if f["category"] == "metric":
+                last = db.execute("SELECT value FROM metrics WHERE company=? AND metric=? "
+                                  "ORDER BY observed_at DESC LIMIT 1", (cid, f["key"])).fetchone()
+                if not last or last["value"] != f["value"]:
                     db.execute("INSERT OR IGNORE INTO metrics VALUES(?,?,?,?)",
                                (cid, f["key"], started, f["value"]))
-            new = replay(db, cid, source) if status == "ok" else []
-            totals["changes"] += len(new)
-            log(f"  {cid:<9} {source:<14} {status:<8} {len(facts):>2} facts  "
-                f"{len(new)} change(s)" + (f"  [{error}]" if error else ""))
-            for c in new:
-                log(f"      {c['severity'].upper():<6} {c['summary']}")
-        if company.get("news_query"):
-            try:
-                _, _, items = news.collect(company, settings)
-                seen_before = db.execute("SELECT COUNT(*) FROM news WHERE company=?", (cid,)).fetchone()[0]
-                fresh = 0
-                for i in items:
-                    cur = db.execute(
-                        "INSERT OR IGNORE INTO news(company,title,url,publisher,published_at,tags,"
-                        "first_seen,is_new) VALUES(?,?,?,?,?,?,?,?)",
-                        (cid, i["title"], i["url"], i["publisher"], i["published_at"],
-                         ",".join(i["tags"]), started, 1 if seen_before else 0))
-                    fresh += cur.rowcount
-                totals["news"] += fresh if seen_before else 0
-                log(f"  {cid:<9} {'news':<14} ok       {len(items):>2} items  {fresh} new")
-            except Exception as e:
-                log(f"  {cid:<9} news           error    [{type(e).__name__}: {e}]")
+        facts = [f for f in facts if f["category"] != "metric"]
+        same = store.same_as_latest(db, cid, source, status, facts, error)
+        if same:
+            db.execute("UPDATE snapshots SET last_seen=? WHERE id=?", (started, same))
+            log(f"  {cid:<9} {source:<14} {status:<8} unchanged" + (f"  [{error}]" if error else ""))
+            continue
+        raw_path, digest = archive(cid, source, stamp, raw) if raw else (None, None)
+        store.add_snapshot(db, run_id, cid, source, started, "live", status,
+                           facts, error, url, raw_path, digest)
+        totals["stored"] += 1
+        new = replay(db, cid, source) if status == "ok" else []
+        totals["changes"] += len(new)
+        log(f"  {cid:<9} {source:<14} {status:<8} {len(facts):>2} facts  "
+            f"{len(new)} change(s)" + (f"  [{error}]" if error else ""))
+        for c in new:
+            log(f"      {c['severity'].upper():<6} {c['summary']}")
     db.execute("UPDATE runs SET finished_at=?, summary=? WHERE id=?",
                (now_iso(), json.dumps(totals), run_id))
     db.commit()
     return totals
 
 
-def backfill(cfg, db, per_year=4, since=2022, log=print):
+def backfill(cfg, db, per_year=12, since=2022, log=print):
     """Rebuild real price history from the Internet Archive's copies of each
-    App Store page, parsed with the same parser as the live run."""
+    App Store page, parsed with the same parser as the live run. Raw pages are
+    not saved again: the stored archive URL already is the permanent copy."""
     settings = cfg["settings"]
     bucket = max(1, 12 // per_year)
     for company in cfg["company"]:
@@ -118,31 +143,45 @@ def backfill(cfg, db, per_year=4, since=2022, log=print):
             except Exception as e:
                 log(f"  {cid}: archive index unavailable ({e})")
                 continue
-        rows = index[app_id]
         picked = {}
-        for ts, original in rows:
+        for ts, original in index[app_id]:
             if int(ts[:4]) >= since:
                 picked.setdefault((ts[:4], (int(ts[4:6]) - 1) // bucket), (ts, original))
-        log(f"  {cid}: {len(rows)} archived months, sampling {len(picked)}")
+        log(f"  {cid}: {len(index[app_id])} archived months, using {len(picked)}")
         for ts, original in sorted(picked.values()):
             observed = datetime.strptime(ts, "%Y%m%d%H%M%S").replace(tzinfo=timezone.utc).isoformat()
-            if db.execute("SELECT 1 FROM snapshots WHERE company=? AND source='appstore_page' "
-                          "AND observed_at=?", (cid, observed)).fetchone():
+            if db.execute("SELECT 1 FROM snapshots WHERE company=? AND source='appstore_page' AND "
+                          "(observed_at=? OR (origin='wayback' AND observed_at<=? AND last_seen>=?))",
+                          (cid, observed, observed, observed)).fetchone():
                 continue
             url = f"https://web.archive.org/web/{ts}id_/{original}"
             try:
-                raw = fetch(url, timeout=90, retries=3, backoff=8)
-                facts = appstore.parse_page(raw, settings.get("currency", "₹"))
+                facts = appstore.parse_page(fetch(url, timeout=90, retries=3, backoff=8),
+                                            settings.get("currency", "₹"))
                 status, error = differ.health("appstore_page", facts)
-                raw_path, digest = archive(cid, "appstore_page", "wayback-" + ts, raw)
             except Exception as e:
-                facts, status, error, raw_path, digest = [], "error", str(e)[:300], None, None
-            store.add_snapshot(db, None, cid, "appstore_page", observed, "wayback", status,
-                               facts, error, url, raw_path, digest)
+                facts, status, error = [], "error", str(e)[:300]
+            if status != "ok":
+                log(f"    {ts[:8]} skipped ({error})")
+                continue  # an unreadable archive copy adds nothing; try again next backfill
+            store.add_snapshot(db, None, cid, "appstore_page", observed, "wayback", status, facts, None, url)
             db.commit()
-            log(f"    {ts[:8]} {status:<8} {sum(f['category'] == 'pricing' for f in facts)} prices")
+            log(f"    {ts[:8]} ok  {sum(f['category'] == 'pricing' for f in facts)} prices")
+        _compact(db, cid)
         # Wipe and re-derive so late-arriving history slots in between snapshots.
         db.execute("DELETE FROM changes WHERE company=? AND source='appstore_page' AND origin='wayback'", (cid,))
         added = replay(db, cid, "appstore_page")
         db.commit()
         log(f"  {cid}: {len(added)} historical change(s) derived")
+
+
+def _compact(db, company):
+    """Fold an archived snapshot into the one before it when nothing differs,
+    keeping only the date it was last seen. History stays exact, rows stay few."""
+    kept = None
+    for row in store.ok_snapshots(db, company, "appstore_page"):
+        if kept and row["origin"] == "wayback" and row["facts"] == kept["facts"]:
+            db.execute("UPDATE snapshots SET last_seen=? WHERE id=?", (row["observed_at"], kept["id"]))
+            db.execute("DELETE FROM snapshots WHERE id=?", (row["id"],))
+        else:
+            kept = row

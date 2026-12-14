@@ -13,6 +13,7 @@ EXPECTED = {
     "appstore_api": ["product"],
     "play_store": ["pricing", "product"],
     "website": ["product"],
+    "portfolio": ["product"],
 }
 
 # Release notes are mostly "bug fixes and improvements"; these words mark the
@@ -95,6 +96,15 @@ def diff(source, old_facts, new_facts):
             severity = "high" if kind == "offer_changed" else "medium"
             summary = {"offer_added": f"New offer: {nv}", "offer_removed": f"Offer withdrawn: {ov}",
                        "offer_changed": f"Offer changed: “{ov}” → “{nv}”"}[kind]
+        elif key.startswith("app:"):  # the developer's list of apps
+            d = ref.get("detail") or {}
+            if o is None:
+                kind, severity = "app_launched", "high"
+                summary = f"New app: {nv} ({d.get('genre')}), released {d.get('released')}"
+            elif n is None:
+                kind, severity, summary = "app_withdrawn", "medium", f"App no longer listed: {ov}"
+            else:
+                kind, severity, summary = "app_renamed", "medium", f"App renamed: “{ov}” → “{nv}”"
         else:  # product
             if o is None or n is None:
                 continue  # a field appearing/disappearing is parser coverage, not news

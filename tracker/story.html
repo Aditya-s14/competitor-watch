@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Competitor Watch, the story</title>
+<meta name="description" content="A scroll-driven story comparing two consumer apps by their prices, price changes, app launches and revenue rank. As the reader scrolls, a pinned stage changes: a large figure, a price ruler, re-price tickets with the old price struck through, a grid of app tiles and a rank track, while short chapters explain each step. A scrollytelling companion to the Competitor Watch dashboard.">
+<style>
+:root {
+  color-scheme: light;
+  --page: #fafafa; --sheet: #ffffff; --raised: #f4f4f5; --rule: rgba(23, 23, 23, .08); --rule-2: rgba(23, 23, 23, .16);
+  --ink: #171717; --soft: #525252; --muted: #737373;
+  --a: #257de0; --b: #f47230;
+  --lift: 0 1px 2px rgba(0, 0, 0, .05), 0 12px 32px rgba(0, 0, 0, .07);
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --sans: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #141415; --sheet: #1c1c1e; --raised: #232325; --rule: rgba(237, 237, 237, .08); --rule-2: rgba(237, 237, 237, .18);
+    --ink: #ededed; --soft: #a1a1a6; --muted: #85858b;
+    --a: #338ced; --b: #e76624;
+    --lift: inset 0 1px 0 rgba(255, 255, 255, .06);
+  }
+}
+/* Backdrop: each company's colour as a soft light from its own corner, under a fine paper grain. */
+:root { --glow-a: 5%; --glow-b: 10%; }
+@media (prefers-color-scheme: dark) { :root { --glow-a: 7%; --glow-b: 17%; } }
+html { background: var(--page); }
+html::after, body::before, body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+html::after { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+body::before { background: radial-gradient(75vmax 60vmax at -5% -10%, color-mix(in srgb, var(--a) var(--glow-a), transparent), transparent 70%); }
+body::after { background: radial-gradient(80vmax 65vmax at 105% 105%, color-mix(in srgb, var(--b) var(--glow-b), transparent), transparent 70%); }
+body::before, body::after { transition: opacity 1200ms cubic-bezier(0.22, 1, 0.36, 1); }
+body[data-who="0"]::after, body[data-who="1"]::before { opacity: .2; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; color: var(--ink); font: 16px/26px var(--sans); }
+a { color: inherit; text-underline-offset: 4px; text-decoration-color: var(--muted); }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+s { color: var(--muted); text-decoration-thickness: 1px; margin-right: .3em; }
+.meta { color: var(--muted); font: 13px/20px var(--mono); margin: 0 0 20px; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+.c0 .swatch, .swatch.c0 { background: var(--a); } .c1 .swatch, .swatch.c1 { background: var(--b); }
+[hidden] { display: none !important; }
+
+/* ---------- opening: the real re-prices, pinned up like tickets on a board ---------- */
+.opening { min-height: 100vh; display: grid; grid-template-columns: 6fr 5fr; gap: 48px; align-items: center;
+  max-width: 1200px; margin: 0 auto; padding: 48px 40px; }
+.opening h1 { font-size: clamp(40px, 5.6vw, 72px); line-height: 1.04; font-weight: 500; letter-spacing: -0.025em;
+  margin: 0; text-wrap: balance; }
+.opening .lede { color: var(--soft); font-size: 19px; line-height: 30px; max-width: 30em; margin: 28px 0 0; }
+.opening .hint { color: var(--muted); font: 13px/20px var(--mono); margin: 56px 0 0; display: flex; align-items: center; gap: 12px; }
+.opening .hint i { width: 1px; height: 40px; background: var(--rule-2); display: block; transform-origin: top; animation: drip 1800ms var(--ease) infinite; }
+@keyframes drip { 0% { transform: scaleY(0); } 60%, 100% { transform: scaleY(1); } }
+.fan { position: relative; height: 480px; }
+.fan .ticket { position: absolute; width: 248px; animation: pin 800ms var(--ease) both; }
+.fan .ticket:nth-child(1) { left: 0; top: 0; --tilt: -4deg; animation-delay: 120ms; }
+.fan .ticket:nth-child(2) { left: 50%; top: 76px; --tilt: 3deg; animation-delay: 240ms; }
+.fan .ticket:nth-child(3) { left: 14%; top: 268px; --tilt: -1.5deg; animation-delay: 360ms; }
+@keyframes pin { from { opacity: 0; transform: translateY(24px) rotate(0deg); } to { opacity: 1; transform: rotate(var(--tilt, 0deg)); } }
+
+/* ---------- the ticket: how a shop re-prices something ---------- */
+.ticket { background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; box-shadow: var(--lift);
+  padding: 28px 24px 20px; position: relative; transform: rotate(var(--tilt, 0deg)); }
+.ticket::before { content: ""; position: absolute; top: 10px; left: 50%; width: 10px; height: 10px; margin-left: -5px;
+  border-radius: 50%; background: var(--page); box-shadow: inset 0 0 0 1px var(--rule-2); }
+.ticket .what { font-size: 15px; line-height: 20px; color: var(--soft); }
+.ticket .was { font: 15px/24px var(--mono); margin-top: 12px; }
+.ticket .now { font-size: 44px; line-height: 48px; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.ticket .by { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; padding-top: 12px;
+  border-top: 1px dashed var(--rule-2); font: 12px/16px var(--mono); color: var(--muted); }
+.ticket .by span:first-child { display: flex; align-items: center; font-family: var(--sans); font-size: 13px; color: var(--soft); }
+
+/* ---------- scrolling chapters beside a pinned stage ---------- */
+.scrolly { display: grid; grid-template-columns: minmax(280px, 4fr) 7fr; gap: 64px; max-width: 1200px; margin: 0 auto; padding: 0 40px; }
+.steps { padding-bottom: 24vh; }
+.step { min-height: 92vh; display: flex; flex-direction: column; justify-content: center; opacity: .25; transition: opacity 500ms var(--ease); }
+.step.on { opacity: 1; }
+.step .n { font: 13px/20px var(--mono); color: var(--muted); margin-bottom: 12px; }
+.step h2 { font-size: 34px; line-height: 40px; font-weight: 500; letter-spacing: -0.01em; margin: 0 0 16px; text-wrap: balance; }
+.step p { color: var(--soft); font-size: 17px; line-height: 28px; margin: 0 0 12px; max-width: 28em; }
+.step p b { color: var(--ink); font-weight: 500; }
+.stage { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; justify-content: center; gap: 28px; }
+
+.fig { min-height: 136px; }
+.fig b { display: block; font-size: clamp(64px, 8vw, 112px); line-height: 1; font-weight: 500; letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums; }
+.fig span { display: block; color: var(--soft); font-size: 17px; line-height: 24px; margin-top: 12px; max-width: 30em; }
+.fig.swap b, .fig.swap span { animation: rise 520ms var(--ease) both; }
+.fig.swap span { animation-delay: 70ms; }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+.board { position: relative; height: min(46vh, 400px); }
+.scene { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 20px;
+  opacity: 0; visibility: hidden; transition: opacity 500ms var(--ease), visibility 0s 500ms; }
+.scene-ruler .ruler, .scene-time .time, .scene-apps .apps, .scene-rank .rank { opacity: 1; visibility: visible; transition-delay: 0s; }
+.scene svg { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { fill: var(--muted); font: 12px var(--mono); }
+svg text.ink { fill: var(--ink); font: 15px var(--sans); }
+svg text.fig-s { fill: var(--ink); font: 13px var(--mono); }
+svg .grid { stroke: var(--rule); stroke-width: 1; }
+svg .fa { fill: var(--a); } svg .fb { fill: var(--b); }
+svg .ra { fill: var(--page); stroke: var(--a); stroke-width: 2.5; } svg .rb { fill: var(--page); stroke: var(--b); stroke-width: 2.5; }
+svg .ring { stroke: var(--page); stroke-width: 2.5; }
+.m, .lab { transition: opacity 500ms var(--ease); }
+.lab { opacity: 0; }
+/* dots land one after another each time the ruler comes on */
+.m { transform-box: fill-box; transform-origin: center; }
+.scene-ruler .ruler .m { animation: land 620ms var(--ease) both; animation-delay: calc(var(--i) * 28ms); }
+@keyframes land { from { transform: translateY(-28px) scale(.4); } to { transform: none; } }
+.focus-coin .sub, .focus-sub .coin { opacity: .12; }
+.focus-coin .lab-coin, .focus-sub .lab-sub { opacity: 1; }
+.time .m { opacity: .2; }
+.focus-price0 .price.c0, .focus-price1 .price.c1 { opacity: 1; }
+
+.tickets { display: flex; gap: 20px; align-items: flex-start; }
+.tickets .ticket { display: none; flex: 0 1 248px; }
+.focus-price0 .tickets .ticket.c0, .focus-price1 .tickets .ticket.c1 { display: block; animation: pin 640ms var(--ease) both; animation-delay: calc(var(--i) * 110ms); }
+
+/* app tiles: one square per app on the developer account */
+.apps { gap: 28px; }
+.shelf .who { font-size: 15px; margin-bottom: 12px; display: flex; align-items: center; }
+.shelf .who em { font-style: normal; color: var(--muted); margin-left: 8px; font: 13px var(--mono); }
+.tiles { display: flex; gap: 16px; flex-wrap: wrap; }
+.tile { width: 76px; }
+.tile i { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 16px;
+  background: var(--sheet); border: 1px solid var(--rule-2); box-shadow: var(--lift);
+  font: 500 22px/1 var(--sans); font-style: normal; color: var(--ink); position: relative; }
+.tile.flag i { color: var(--page); border-color: transparent; }
+.c0 .tile.flag i { background: var(--a); } .c1 .tile.flag i { background: var(--b); }
+.tile.new i::after { content: ""; position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; border-radius: 50%;
+  border: 2px solid var(--page); }
+.c0 .tile.new i::after { background: var(--a); } .c1 .tile.new i::after { background: var(--b); }
+.tile span { display: block; font-size: 12px; line-height: 16px; margin-top: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile small { display: block; font: 11px/16px var(--mono); color: var(--muted); }
+.scene-apps .apps .tile { animation: rise 560ms var(--ease) both; animation-delay: calc(var(--i) * 60ms); }
+
+/* rank track: #1 on the left, each app slides to its place */
+.rank { gap: 32px; }
+.row .label { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; margin-bottom: 12px; }
+.row .label b { font: 500 22px/1 var(--sans); font-variant-numeric: tabular-nums; }
+.track { position: relative; height: 12px; }
+.track::before { content: ""; position: absolute; left: 0; right: 0; top: 5px; height: 2px; background: var(--rule-2); border-radius: 1px; }
+.track .fill { position: absolute; left: 0; top: 5px; height: 2px; width: var(--at); }
+.track .pin { position: absolute; top: 0; left: var(--at); width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; box-shadow: 0 0 0 3px var(--page); }
+.c0 .fill, .c0 .pin { background: var(--a); } .c1 .fill, .c1 .pin { background: var(--b); }
+.rank .pin, .rank .fill { transition: left 900ms var(--ease), width 900ms var(--ease); transition-delay: calc(var(--i) * 120ms); }
+.stage:not(.scene-rank) .rank .pin { left: 100%; } .stage:not(.scene-rank) .rank .fill { width: 100%; }
+.scale { display: flex; justify-content: space-between; font: 12px/16px var(--mono); color: var(--muted); }
+
+/* chapter rail */
+.rail { position: fixed; left: 20px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 4px; z-index: 2;
+  opacity: 0; transition: opacity 300ms var(--ease); }
+.rail.show { opacity: 1; }
+.rail button { width: 16px; height: 16px; display: flex; align-items: center; }
+.rail button::before { content: ""; width: 8px; height: 2px; border-radius: 1px; background: var(--rule-2); transition: width 240ms var(--ease), background-color 240ms var(--ease); }
+.rail button.on::before { width: 16px; background: var(--ink); }
+
+.closing { max-width: 1200px; margin: 0 auto; padding: 0 40px 96px; }
+.closing div { border-top: 1px solid var(--rule); padding-top: 32px; color: var(--muted); font-size: 14px; line-height: 22px; max-width: 44em; }
+
+@media (max-width: 860px) {
+  .opening { grid-template-columns: 1fr; padding: 72px 20px 40px; gap: 16px; min-height: 0; }
+  .fan { height: 620px; } .fan .ticket { width: 232px; } .fan .ticket:nth-child(2) { left: 22%; top: 200px; } .fan .ticket:nth-child(3) { left: 6%; top: 400px; }
+  .scrolly { display: flex; flex-direction: column-reverse; padding: 0 20px; gap: 0; }
+  .stage { height: 56vh; background: var(--page); z-index: 1; border-bottom: 1px solid var(--rule); gap: 12px; justify-content: flex-end; padding-bottom: 16px; }
+  .fig { min-height: 0; } .fig b { font-size: 48px; } .fig span { font-size: 14px; line-height: 20px; margin-top: 4px; }
+  .board { height: 34vh; }
+  .step { min-height: 62vh; justify-content: flex-start; padding-top: 10vh; }
+  .step h2 { font-size: 26px; line-height: 32px; }
+  .tickets { gap: 12px; } .ticket { padding: 24px 16px 12px; } .ticket .now { font-size: 30px; line-height: 36px; }
+  .tile { width: 60px; } .tile i { width: 48px; height: 48px; border-radius: 12px; font-size: 17px; } .tiles { gap: 8px; }
+  .rail { display: none; }
+  .closing { padding-left: 20px; padding-right: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+.calm *, .calm *::before, .calm *::after { animation: none !important; transition: none !important; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const D = /*__DATA__*/null;
+// Company colours come from the config, so the charts wear each brand's own colour.
+if (D && D.companies.every(c => c.color)) {
+  const v = k => D.companies.slice(0, 2).map((c, i) => `--${"ab"[i]}:${c[k]}`).join(";");
+  document.head.insertAdjacentHTML("beforeend",
+    `<style>:root{${v("color")}}@media (prefers-color-scheme: dark){:root{${v("color_dark")}}}</style>`);
+}
+
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const inr = v => Array.isArray(v) ? v.map(inr).join(" / ") : "₹" + Number(v).toLocaleString("en-IN");
+const day = s => new Date(s).toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"});
+const month = s => new Date(s).toLocaleDateString("en-GB", {month: "short", year: "numeric"});
+const short = n => n.split(":")[0].split(" - ")[0].trim();
+const list = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+const times = n => n === 1 ? "once" : n === 2 ? "twice" : n + " times";
+const pad = n => String(n + 1).padStart(2, "0");
+const C = D.companies, cls = i => i ? "b" : "a";
+const REPRICE = ["price_increase", "price_decrease", "price_changed"];
+const prices = id => D.current[id].prices;
+const reprices = id => D.changes.filter(c => c.company === id && REPRICE.includes(c.change_type)).reverse();
+const apps = id => D.portfolio[id] || [];
+const siblings = id => apps(id).filter(a => !a.flagship);
+const flagship = id => apps(id).find(a => a.flagship);
+const item = c => esc(c.label.replace(/^Buy /, ""));
+const retag = c => `<s>${inr(c.old_value)}</s>${inr(c.new_value)}`;
+const start = () => new Date(C.flatMap(c => D.history[c.id].dates.map(d => d.date)).sort()[0] || Date.now() - 4 * 365 * 864e5);
+const isNew = a => !a.flagship && Date.now() - new Date(a.released) < 60 * 864e5;
+function rankRows() {
+  const genre = (flagship(C[0].id) || {}).genre;
+  return C.flatMap((c, i) => apps(c.id).filter(a => a.gross_genre && a.genre === genre)
+    .map(a => ({...a, rank: a.gross_genre, company: c.id, i}))).sort((x, y) => x.rank - y.rank);
+}
+
+function ticket(c, i, n) {
+  return `<div class="ticket c${i}" style="--i:${n}">
+    <div class="what">${item(c)}</div>
+    <div class="was"><s>${inr(c.old_value)}</s></div>
+    <div class="now">${inr(c.new_value)}</div>
+    <div class="by"><span><i class="swatch c${i}"></i>${esc(C[i].name)}</span><span>by ${month(c.effective_at)}</span></div></div>`;
+}
+
+/* ---------- the chapters, each written from the data and skipped when its data is missing ---------- */
+function chapters() {
+  const out = [], total = C.reduce((n, c) => n + prices(c.id).reduce((m, p) => m + p.prices.length, 0), 0);
+  out.push({scene: "ruler", focus: "all", fig: String(total), cap: `prices on sale today across ${list(C.map(c => c.name))}`,
+    h: "Every price, on one ruler",
+    p: [`${list(C.map(c => esc(c.name)))} sell to the same listeners. Each dot is something one of them will sell you today, placed by its price.`]});
+
+  C.forEach((c, ci) => {
+    const p = prices(c.id), coins = p.filter(x => x.kind === "coin_pack"), subs = p.filter(x => x.kind === "subscription");
+    if (coins.length > subs.length) {
+      const v = coins.flatMap(x => x.prices);
+      out.push({scene: "ruler", focus: "coin", who: ci, fig: inr(Math.min(...v)), cap: `${c.name}'s smallest coin pack`,
+        h: `${esc(c.name)} sells small`,
+        p: [`<b>${coins.length} of its ${p.length}</b> top purchases are coin packs, from ${inr(Math.min(...v))} to ${inr(Math.max(...v))}. Listeners unlock episodes a few rupees at a time.`]});
+    } else if (subs.length) {
+      const v = subs.flatMap(x => x.prices), m = subs.find(x => x.months === 1 && x.prices.length === 1), y = subs.find(x => x.months === 12 && x.prices.length === 1);
+      const perMonth = m && y ? Math.round(y.prices[0] / 12) : null;
+      out.push({scene: "ruler", focus: "sub", who: ci, fig: perMonth ? inr(perMonth) : inr(Math.min(...v)),
+        cap: perMonth ? `a month on ${c.name}'s yearly plan` : `${c.name}'s cheapest subscription`,
+        h: `${esc(c.name)} sells time`,
+        p: [`Its top purchases are subscriptions, from ${inr(Math.min(...v))} to ${inr(Math.max(...v))}.` +
+            (perMonth ? ` The yearly plan works out to <b>${inr(perMonth)} a month</b>, ${Math.round((1 - y.prices[0] / 12 / m.prices[0]) * 100)}% less than paying monthly.` : "")]});
+    }
+  });
+
+  C.forEach((c, i) => { const r = reprices(c.id); if (!r.length) return;
+    const big = r.filter(x => x.delta_pct).sort((x, y) => Math.abs(y.delta_pct) - Math.abs(x.delta_pct))[0];
+    out.push({scene: "time", focus: "price" + i, who: i,
+      fig: big ? `${big.delta_pct > 0 ? "+" : "−"}${Math.abs(Math.round(big.delta_pct))}%` : String(r.length),
+      cap: big ? `${big.label.replace(/^Buy /, "")} on ${c.name}, by ${month(big.effective_at)}` : `price ${r.length === 1 ? "change" : "changes"} at ${c.name}`,
+      h: `${esc(c.name)} re-priced ${times(r.length)}`,
+      p: r.map(x => `By ${month(x.effective_at)}: ${item(x)} ${retag(x)}${x.delta_pct ? `, ${x.delta_pct > 0 ? "up" : "down"} ${Math.abs(Math.round(x.delta_pct))}%` : ""}`)});
+  });
+
+  const t0 = start(), launched = C.map(c => siblings(c.id).filter(a => new Date(a.released) > t0));
+  if (launched.some(l => l.length)) {
+    const lead = launched[0].length >= launched[1].length ? 0 : 1, other = 1 - lead;
+    const recent = launched[lead].filter(isNew);
+    out.push({scene: "apps", focus: "apps", fig: String(launched[lead].length),
+      cap: `new ${launched[lead].length === 1 ? "app" : "apps"} from the company behind ${C[lead].name} since ${t0.getFullYear()}`,
+      h: `The company behind ${esc(C[lead].name)} keeps launching`,
+      p: [`Each square is an app on its developer account.` + (recent.length ? ` <b>${recent.length} arrived in the last 60 days</b>: ${list(recent.map(a => esc(short(a.name))))}.` : ""),
+          `The company behind ${esc(C[other].name)} launched ${launched[other].length || "none"} in the same period.`]});
+  }
+
+  const ranked = rankRows();
+  if (ranked.length > 1) {
+    const top = ranked[0], sib = ranked.find(r => !r.flagship), flags = ranked.filter(r => r.flagship);
+    const p = [`Among top-grossing ${esc(top.genre)} apps on India's App Store, <b>${esc(short(top.name))} is #${top.rank}</b>.`];
+    if (sib) { const own = flagship(sib.company);
+      p.push(`${esc(short(sib.name))}, launched in ${month(sib.released)}, is #${sib.rank}. ${esc(short(own.name))} itself is ${own.gross_genre ? "#" + own.gross_genre : "outside the top 100"}.`); }
+    else if (flags[1]) p.push(`${esc(short(flags[1].name))} is #${flags[1].rank}.`);
+    out.push({scene: "rank", focus: "rank", fig: "#" + top.rank, cap: `${short(top.name)} among top-grossing ${top.genre} apps in India`,
+      h: "Where the money goes", p});
+  }
+
+  out.push({scene: ranked.length > 1 ? "rank" : "apps", focus: "rank", fig: day(D.runs.last).replace(/ \d{4}$/, ""), cap: "last checked, and checked again every day",
+    h: "Checked again tomorrow",
+    p: [`This page is rebuilt from fresh data on every run. A new price, a new app or a move in rank changes the pictures and the words.`,
+        `<a href="index.html">Open the dashboard</a> for every price, its history and the full change log.`]});
+  return out;
+}
+
+/* ---------- the stage: four scenes drawn once, lit by the active chapter ---------- */
+const W = 640, L = 8, R = 632;
+function ruler() {
+  const LANE = [56, 168], top = Math.max(100, ...C.flatMap(c => prices(c.id).flatMap(p => p.prices)));
+  const max = Math.ceil(top / 100) * 100, x = v => L + v / max * (R - L);
+  const tick = max > 600 ? 300 : 100, ticks = []; for (let v = 0; v <= max; v += tick) ticks.push(v);
+  let n = 0;
+  const lanes = C.map((c, i) => { const y = LANE[i], k = cls(i);
+    const marks = prices(c.id).flatMap(p => p.prices.map(v => ({v, p}))).sort((m, o) => m.v - o.v);
+    const coins = marks.filter(m => m.p.kind === "coin_pack").map(m => m.v), subs = marks.filter(m => m.p.kind === "subscription");
+    const m1 = subs.find(m => m.p.months === 1 && m.p.prices.length === 1), y1 = subs.find(m => m.p.months === 12 && m.p.prices.length === 1);
+    return `<text class="ink" x="${L}" y="${y - 28}">${esc(c.name)}</text><line class="grid" x1="${L}" x2="${R}" y1="${y}" y2="${y}"/>` +
+      marks.map(({v, p}) => p.kind === "coin_pack"
+        ? `<circle class="m coin r${k}" style="--i:${n++}" cx="${x(v).toFixed(1)}" cy="${y}" r="7"/>`
+        : `<circle class="m sub ring f${k}" style="--i:${n++}" cx="${x(v).toFixed(1)}" cy="${y}" r="9"/>`).join("") +
+      (coins.length > subs.length ? `<text class="fig-s lab lab-coin" x="${L}" y="${y + 34}">${coins.length} coin packs, ${inr(Math.min(...coins))} to ${inr(Math.max(...coins))}</text>` : "") +
+      (m1 ? `<text class="fig-s lab lab-sub" x="${x(m1.v)}" y="${y + 34}" text-anchor="middle">${inr(m1.v)} monthly</text>` : "") +
+      (y1 ? `<text class="fig-s lab lab-sub" x="${R}" y="${y + 34}" text-anchor="end">${inr(y1.v)} yearly</text>` : ""); }).join("");
+  return `<svg viewBox="0 0 ${W} 252" role="img" aria-label="Every current price for both companies on one scale">${lanes}
+    ${ticks.map(v => `<text x="${x(v)}" y="244" text-anchor="${v === 0 ? "start" : v === max ? "end" : "middle"}">${inr(v)}</text>`).join("")}</svg>`;
+}
+
+function timeline() {
+  const LANE = [24, 68], t0 = start().getTime(), t1 = Date.now(), tx = t => L + (new Date(t).getTime() - t0) / (t1 - t0) * (R - L);
+  const years = []; for (let y = new Date(t0).getFullYear() + 1; y <= new Date(t1).getFullYear(); y++) years.push(y);
+  const lanes = C.map((c, i) => { const y = LANE[i], k = cls(i), mine = D.changes.filter(ch => ch.company === c.id);
+    return `<line class="grid" x1="${L}" x2="${R}" y1="${y}" y2="${y}"/>` +
+      mine.filter(ch => ["iap_listed", "iap_delisted", "price_point_added", "price_point_removed"].includes(ch.change_type))
+        .map(ch => `<rect class="m f${k}" x="${(tx(ch.effective_at) - 1).toFixed(1)}" y="${y - 7}" width="2" height="14"/>`).join("") +
+      reprices(c.id).map(ch => `<circle class="m price c${i} ring f${k}" cx="${tx(ch.effective_at).toFixed(1)}" cy="${y}" r="8"/>`).join(""); }).join("");
+  const tickets = C.map((c, i) => reprices(c.id).slice(-3).map((ch, n) => ticket(ch, i, n)).join("")).join("");
+  return `<div class="tickets">${tickets}</div>
+    <svg viewBox="0 0 ${W} 112" role="img" aria-label="Timeline of price changes for both companies">
+    ${years.map(y => `<line class="grid" x1="${tx(y + "-01-01")}" x2="${tx(y + "-01-01")}" y1="4" y2="88"/>
+      <text x="${tx(y + "-01-01")}" y="106" text-anchor="middle">${y}</text>`).join("")}${lanes}</svg>`;
+}
+
+function shelves() {
+  return C.map((c, i) => { const all = [...apps(c.id)].sort((a, b) => a.released.localeCompare(b.released));
+    return `<div class="shelf c${i}"><div class="who"><i class="swatch c${i}"></i>${esc(c.name)}'s maker<em>${all.length} ${all.length === 1 ? "app" : "apps"}</em></div>
+      <div class="tiles">${all.map((a, n) => `<div class="tile ${a.flagship ? "flag" : ""} ${isNew(a) ? "new" : ""}" style="--i:${n + i * 3}" title="${esc(a.name)}, launched ${day(a.released)}">
+        <i>${esc(short(a.name).replace(/[^A-Za-z0-9 ]/g, "").split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase())}</i>
+        <span>${esc(short(a.name))}</span><small>${a.released.slice(0, 4)}${isNew(a) ? ", new" : ""}</small></div>`).join("")}</div></div>`; }).join("");
+}
+
+function ranks() {
+  const rows = rankRows().slice(0, 5);
+  return rows.map((r, n) => `<div class="row c${r.i}" style="--i:${n}; --at:${((r.rank - 1) / 99 * 100).toFixed(1)}%">
+      <div class="label"><span><i class="swatch c${r.i}"></i>${esc(short(r.name))}</span><b>#${r.rank}</b></div>
+      <div class="track"><i class="fill"></i><i class="pin"></i></div></div>`).join("") +
+    (rows.length ? `<div class="scale"><span>#1</span><span>top-grossing ${esc(rows[0].genre)} apps, India</span><span>#100</span></div>` : "");
+}
+
+const steps = chapters();
+const hero = C.flatMap((c, i) => reprices(c.id).map(ch => ({ch, i}))).sort((x, y) => y.ch.effective_at.localeCompare(x.ch.effective_at)).slice(0, 3);
+document.title = "Competitor Watch, the story: " + C.map(c => c.name).join(" vs ");
+document.getElementById("app").innerHTML = `
+  <header class="opening">
+    <div>
+      <p class="meta">Competitor Watch, checked ${day(D.runs.last)}</p>
+      <h1>${C.map(c => esc(c.name)).join(" and ")}, told by their prices</h1>
+      <p class="lede">What two rivals charge, how that has changed since ${start().getFullYear()}, and where each is placing its bets. Every number here is collected automatically.</p>
+      <p class="hint"><i></i>Scroll to read</p>
+    </div>
+    <div class="fan" aria-label="The most recent price changes">${hero.map(({ch, i}, n) => ticket(ch, i, n)).join("")}</div>
+  </header>
+  <nav class="rail" id="rail" aria-label="Chapters">${steps.map((s, i) => `<button data-go="${i}" aria-label="Chapter ${i + 1}"></button>`).join("")}</nav>
+  <div class="scrolly">
+    <div class="steps">${steps.map((s, i) => `<section class="step" data-i="${i}"><div class="n">${pad(i)} / ${pad(steps.length - 1)}</div><h2>${s.h}</h2>${s.p.map(t => `<p>${t}</p>`).join("")}</section>`).join("")}</div>
+    <div class="stage" id="stage">
+      <div class="fig" id="fig"><b></b><span></span></div>
+      <div class="board">
+        <div class="scene ruler">${ruler()}</div>
+        <div class="scene time">${timeline()}</div>
+        <div class="scene apps">${shelves()}</div>
+        <div class="scene rank">${ranks()}</div>
+      </div>
+    </div>
+  </div>
+  <footer class="closing"><div>Prices are App Store list prices for India. Dates of past changes are known only to within the gap between two archived snapshots. Revenue rank is the App Store's top-grossing chart, which covers iPhone and iPad only.</div></footer>`;
+
+const stageEl = document.getElementById("stage"), figEl = document.getElementById("fig"), rail = document.getElementById("rail");
+const els = [...document.querySelectorAll(".step")];
+// #still... freezes motion at its end state, for screenshots and slides; #still-N shows chapter N alone.
+const frozen = location.hash.startsWith("#still"), calm = frozen || matchMedia("(prefers-reduced-motion: reduce)").matches;
+document.documentElement.classList.toggle("calm", frozen);
+let active = -1, raf = 0;
+function show(i) {
+  if (i === active) return; active = i;
+  const s = steps[i];
+  stageEl.className = `stage scene-${s.scene} focus-${s.focus}`;
+  document.body.dataset.who = s.who ?? "both";
+  els.forEach((el, n) => el.classList.toggle("on", n === i));
+  [...rail.children].forEach((b, n) => b.classList.toggle("on", n === i));
+  // the big figure: swap with a short rise, and count up when it is a number
+  const [b, cap] = figEl.children, m = /^([^\d]*)(\d+)(\D*)$/.exec(s.fig);
+  cap.textContent = s.cap;
+  figEl.classList.remove("swap"); void figEl.offsetWidth; figEl.classList.add("swap");
+  cancelAnimationFrame(raf);
+  if (!m || calm) { b.textContent = s.fig; return; }
+  const end = Number(m[2]), t0 = performance.now();
+  const tick = t => { const k = Math.min(1, (t - t0) / 700), e = 1 - Math.pow(1 - k, 3);
+    b.textContent = m[1] + Math.round(end * e) + m[3]; if (k < 1) raf = requestAnimationFrame(tick); };
+  raf = requestAnimationFrame(tick);
+}
+show(0);
+// The chapter crossing the middle of the screen is the active one.
+const watch = new IntersectionObserver(
+  entries => entries.forEach(e => { if (e.isIntersecting) show(Number(e.target.dataset.i)); }),
+  {rootMargin: "-50% 0px -50% 0px"});
+els.forEach(el => watch.observe(el));
+new IntersectionObserver(e => rail.classList.toggle("show", e[0].isIntersecting), {rootMargin: "-40% 0px -40% 0px"})
+  .observe(document.querySelector(".scrolly"));
+rail.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) els[b.dataset.go].scrollIntoView({block: "center"}); });
+
+const jump = /^#chapter-(\d+)$/.exec(location.hash);
+if (jump && els[jump[1]]) { els[jump[1]].scrollIntoView({block: "center"}); show(Number(jump[1])); }
+const still = /^#still-(\d+)$/.exec(location.hash);
+if (still && els[still[1]]) {
+  watch.disconnect(); document.querySelector(".opening").hidden = true;
+  els.forEach((el, n) => el.hidden = n != still[1]); show(Number(still[1]));
+}
+</script>
+</body>
+</html>

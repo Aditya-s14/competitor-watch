@@ -1,48 +1,59 @@
 # Competitor Watch: Kuku FM vs Pocket FM
 
-An automated system that tracks competitor pricing and product updates, built for two direct rivals in Indian audio entertainment. It collects from public sources on a schedule, stores every observation, detects what changed, and presents it as a dashboard, CSV exports and an alert digest.
+An automated system that tracks competitor pricing and product updates for two direct rivals in Indian audio entertainment. Every day it collects from public sources, stores what changed, and turns the data into a short list of findings, a dashboard, CSV exports and an alert.
 
-It runs on the Python standard library alone (Python 3.9 or newer): no packages to install, no API keys.
+It runs on the Python standard library alone (3.9 or newer): no packages to install, no API keys, no server.
 
 ```
 python3 -m tracker run        # collect, detect changes, rebuild dashboard, write alert digest
 open docs/index.html          # the dashboard
-python3 -m tracker demo       # see an alert fire on a simulated price change (touches nothing real)
+python3 -m tracker demo       # watch alerts fire on a simulated price change and app launch
 python3 -m unittest discover tests
 ```
 
 ## What it found
 
-The repository already contains real data: a live run on 14 Dec 2026 plus 31 archived snapshots going back to January 2022.
+These sentences are written by the system itself, from data collected on 14 Dec 2026. They appear at the top of the dashboard and of every alert:
 
-| When (between snapshots) | Company | Finding |
+> - The company behind Kuku FM launched 2 new apps in the last 60 days: Kuku Aiva (19 Nov) and Kumiyo (5 Dec).
+> - Kuku TV now out-ranks Kuku FM itself for App Store revenue: #18 against #50 among top-grossing Entertainment apps.
+> - Pocket FM is the #11 top-grossing Entertainment app on India's App Store. Kuku FM is #50.
+> - Kuku FM lists Quarterly Premium at 3 different prices (₹299, ₹499, ₹699), which points to price testing or to tiers sharing one name.
+
+Price history, rebuilt from archived copies of each App Store page back to January 2022:
+
+| Between snapshots | Company | Finding |
 |---|---|---|
 | Mar → May 2023 | Kuku FM | Premium Yearly went from ₹199/₹399 to ₹899 |
+| May → Jul 2023 | Pocket FM | "Get More Coins" pack rose ₹179 → ₹199 (+11%) |
 | May 2024 → Jan 2025 | Kuku FM | Free Trial Quarterly rose ₹249 → ₹349 (+40%) |
 | 2025 → 2026 | Kuku FM | Quarterly Premium gained ₹499 and ₹699 price points next to ₹299 |
-| Nov 2025 → Apr 2026 | Pocket FM | Pocket Premium rose ₹109 → ₹129 (+18%) |
-| 2022 → 2023 | Pocket FM | Smaller coin packs appeared in the top list: ₹9 from Apr 2022, then ₹19, ₹39 and ₹79 from Sep 2023 |
+| Nov 2025 → Mar 2026 | Pocket FM | Pocket Premium rose ₹109 → ₹129 (+18%) |
 
-Today the two monetise differently. Kuku FM is subscription-led (₹99 monthly, ₹899 yearly, which works out to ₹75 a month). Pocket FM is pay-per-episode: eight of its nine top purchases are coin packs starting at ₹9, with one ₹129 subscription.
+The two monetise differently. Kuku FM sells subscriptions (₹99 monthly, ₹899 yearly, which is ₹75 a month). Pocket FM sells coins to unlock episodes: eight of its nine top purchases are coin packs from ₹9, with one ₹129 subscription.
 
-Dates are bounded by snapshot spacing: a change is known to have happened between two snapshots, not on a specific day. From here on the tracker runs daily, so new changes are dated to the day.
+Read together, the data says something no single pricing page would: Kuku is raising subscription prices on its audio app while its growth has moved to a newer video app and a run of fresh launches, and Pocket FM out-earns it on the App Store with small, frequent coin purchases.
+
+Historical dates are bounded by snapshot spacing: a change happened between two snapshots, not on a known day. From here on the tracker runs daily, so new changes are dated to the day.
 
 ## Why these two, and why these sources
 
-Kuku FM and Pocket FM sell the same thing to the same audience, so a price move by one is a real decision for the other.
+Kuku FM and Pocket FM sell the same thing to the same audience, so a move by one is a real decision for the other.
 
-Both are app-first businesses that show prices inside the app, so there is no public pricing page to scrape. The system uses the places where they are obliged to publish instead:
+Both are app-first businesses that show prices inside the app, so there is no pricing page to scrape. The system reads the places where they are obliged to publish instead:
 
 | Source | What it gives | Why it is reliable |
 |---|---|---|
 | App Store product page | Named in-app purchases with exact prices, version, release notes | Apple requires it for every app |
-| App Store lookup API | Title, description, rating, rating count | Official JSON |
-| Google Play page | In-app price band, last update, what's new, installs, rating | Google requires it |
-| Company website | Positioning text, plus named offers such as "3 day trial for ₹1" | First party |
-| Google News RSS | Launches, pricing stories, funding, tagged by keyword | Catches what never reaches a pricing page |
-| Internet Archive | Old copies of the App Store page | Real history from day one |
+| App Store developer account | Every app the company has, with launch dates | A new entry is a launch, often before any press |
+| App Store top-grossing chart | Revenue rank, overall and in category | The closest public proxy for revenue |
+| App Store lookup API | Title, description, rating | Official JSON |
+| Google Play page | In-app price band, last update, what's new, installs | Google requires it |
+| Company website | Positioning text and named offers ("3 day trial for ₹1") | First party |
+| Google News RSS | Launches, pricing stories, funding | Catches what never reaches a store page |
+| Internet Archive | Old copies of the App Store page | Real price history from day one |
 
-Because the sources are app stores, the system works for any consumer app. Adding Netflix, Spotify or Cult.fit is a block in [config/companies.toml](config/companies.toml), with no code changes.
+Because the sources are app stores, the system works for any consumer app. To check that claim I ran it, with only a config block each, against Netflix, Spotify, Seekho, Cult.fit and HealthifyMe: it captured prices, portfolio and rank for four of them and correctly quarantined Spotify, which sells no subscriptions through the App Store. Adding a company is a block in [config/companies.toml](config/companies.toml).
 
 ## How it works
 
@@ -50,25 +61,29 @@ Because the sources are app stores, the system works for any consumer app. Addin
 config/companies.toml
         │
         ▼
-   collectors ──► raw archive (gzip of every response, data/raw/)
+   collectors (all fetched at once)
         │
         ▼
- normalised facts ──► health check ──► snapshots (SQLite)
+ normalised facts ──► health check ──► snapshots, stored only when something differs (SQLite)
                                             │
                                             ▼
                                       diff engine ──► changes
-                                                         │
-                         ┌───────────────────────────────┼──────────────────┐
-                         ▼                               ▼                  ▼
-                 docs/index.html                data/exports/*.csv     alert digest
-                                                                    (file, Slack optional)
+                                            │
+                                            ▼
+                                     insight rules ──► findings
+                                            │
+                    ┌───────────────────────┼──────────────────────┐
+                    ▼                       ▼                      ▼
+            docs/index.html        data/exports/*.csv        alert digest
+                                                          (file, Slack optional)
 ```
 
 1. **Collect.** Each collector fetches one source and returns facts in one shape: category (pricing, product, offer, metric), key, value, plus context.
-2. **Archive.** The raw response is saved, so any number can be traced to the bytes it came from and parsers can be re-run on old pages.
-3. **Check health.** A snapshot missing the fields its source should have is quarantined, not diffed.
-4. **Diff.** Consecutive good snapshots are compared and each difference is classified and given a severity.
-5. **Present.** One view of the database is rendered as the dashboard, CSVs and a Markdown digest.
+2. **Check health.** A snapshot missing the fields its source should have is quarantined, not diffed.
+3. **Store.** A snapshot is written only when it differs from the last one, with the raw page beside it as the audit trail.
+4. **Diff.** Consecutive good snapshots are compared; each difference is classified and given a severity.
+5. **Explain.** Insight rules turn current data into a few ranked sentences, each linked to its evidence.
+6. **Present.** One view of the database is rendered as the dashboard, CSVs and a Markdown digest.
 
 ### Code map
 
@@ -76,37 +91,66 @@ config/companies.toml
 |---|---|
 | [tracker/collectors/](tracker/collectors/) | One file per source; pure parse functions |
 | [tracker/diff.py](tracker/diff.py) | Change rules and severity; no I/O |
+| [tracker/insights.py](tracker/insights.py) | Finding rules; plain functions, no model |
 | [tracker/pipeline.py](tracker/pipeline.py) | Run orchestration, history backfill, replay |
 | [tracker/store.py](tracker/store.py) | SQLite schema |
-| [tracker/report.py](tracker/report.py), [tracker/dashboard.html](tracker/dashboard.html) | Dashboard, exports, digest |
+| [tracker/report.py](tracker/report.py), [tracker/dashboard.html](tracker/dashboard.html), [tracker/story.html](tracker/story.html) | Dashboard, story page, exports, digest |
 | [tracker/notify.py](tracker/notify.py) | Digest delivery |
-| [tests/test_tracker.py](tests/test_tracker.py) | 18 tests on parsers, diff rules and safety behaviour |
+| [tests/test_tracker.py](tests/test_tracker.py) | 23 tests on parsers, diff rules, insight rules and safety behaviour |
 
 ## Design decisions
 
-**A broken scraper must never look like a competitor's move.** Pages change layout and requests get blocked. If the App Store page parses with no prices, the snapshot is marked suspect and skipped, and the next good snapshot is compared with the last good one. The dashboard shows source health, and the scheduled job fails loudly when most sources break.
+**A broken scraper must never look like a competitor's move.** Pages change layout and requests get blocked. If the App Store page parses with no prices, the snapshot is quarantined and the next good one is compared with the last good one. The dashboard shows source health, and the scheduled job fails loudly when most sources break.
 
 **Changes are derived, snapshots are truth.** The change log is a pure function of the snapshot sequence. When a rule improves, `python3 -m tracker rebuild` re-derives the whole log. Replaying is idempotent, so nothing is duplicated or alerted twice.
 
-**Severity reflects what a pricing manager would act on.**
+**Severity reflects what a pricing or product manager would act on.**
 
 | Severity | Trigger |
 |---|---|
-| High | A listed price changed; an offer changed |
-| Medium | An item entered or left the list; a new price point under an existing name; positioning text changed; a release whose notes describe something new |
+| High | A listed price changed; an offer changed; a new app appeared on the developer account |
+| Medium | An item entered or left the price list; a new price point under an existing name; positioning text changed; a release whose notes describe something new |
 | Low | Routine "bug fixes" release |
 
-**Apple lists only top in-app purchases.** An item leaving the list may mean it became less popular, not that it was withdrawn, so that is medium, not high. When an item returns at a different price, it is compared with the last time it was seen. That rule is what caught Pocket Premium going from ₹109 to ₹129 across a gap.
+**Apple lists only top in-app purchases.** An item leaving the list may mean it became less popular, not that it was withdrawn, so that is medium, not high. When an item returns at a different price it is compared with the last time it was seen. That rule is what caught Pocket Premium going from ₹109 to ₹129 across a gap.
 
-**Normalise before comparing.** Google Play renders the same date as "Dec 13, 2026" or "13 Dec 2026" depending on the server; without normalising, that flip would be reported as an app update. Ratings and install counts are stored as time series and never raise alerts. Release notes are context, so rewording them alone does not fire.
+**Findings are rules, not a language model.** Each sentence comes from a small function with a stated condition (a sibling app out-ranking the flagship, a plan listed at three or more prices, an app launched in the last 60 days). They cost nothing to run, give the same answer every time, and each one opens the rows it was computed from. Ranks are only compared within one category.
+
+**Normalise before comparing.** Google Play renders the same date as "Dec 13, 2026" or "13 Dec 2026" depending on the server; without normalising, that flip would be reported as an app update. Ratings, ranks and install counts are stored as time series and never raise alerts. Rewording release notes alone does not fire.
 
 **Compare like with like.** Purchases are classified as subscription or coin pack, and subscriptions are converted to a per-month figure, so a yearly plan can be compared with a monthly one.
 
-**History from day one.** `python3 -m tracker backfill` runs the live parser over Internet Archive copies of the same page, including Apple's older page layout. This is why the dashboard has four years of price history after a single live run.
+**History from day one.** `python3 -m tracker backfill` runs the live parser over Internet Archive copies of the same page, including Apple's older page layout. That is why the dashboard has four years of price history after one day of live runs.
+
+## Built to stay small
+
+The system is meant to run every day for years at no cost, so each part does the least work that still answers the question.
+
+| Choice | Effect |
+|---|---|
+| Store a snapshot only when something differs from the last one | Storage grows with the number of changes, not the number of runs. A quiet day writes one timestamp. |
+| Save the raw page only alongside a stored snapshot; archived history keeps a link, not a copy | The audit trail holds the pages that mattered. The data folder is under 2 MB. |
+| Fetch all sources at once; fetch each chart once per run | A full run takes 5 to 7 seconds. |
+| Standard library only, SQLite in a file, static HTML | No server, no database service, no dependencies to patch. Hosting is free on GitHub Actions and Pages. |
+| Sources chosen so one parser serves every app | Adding a company costs a config block, not a new scraper. |
+
+## The dashboard
+
+[docs/index.html](docs/index.html) is one static file, rebuilt on every run. It is built to be read in ten seconds and explored for ten minutes:
+
+- one sentence that answers "did a price change?"
+- up to four findings, each opening its evidence
+- the two companies side by side, with every current price as a dot on one ruler
+- a timeline of price changes, app launches and price-list changes since 2022
+- four counts (price changes, items added or dropped, app releases, headlines), each opening its own list; a price change opens that item's full price trail
+
+## The story page
+
+[docs/story.html](docs/story.html) tells the same data as a scroll story, for someone who wants the narrative before the detail. It opens on the latest re-prices as price tags, old price struck through. Then one stage stays in view and changes as the reader scrolls: every price on a ruler, each company's re-prices as tags above a timeline, the apps each company has shipped, and revenue rank. The chapters and their wording are generated from the data on every run, and a chapter is left out when its data is missing, so the story stays true as the market moves.
 
 ## Automation
 
-- **GitHub Actions** ([.github/workflows/track.yml](.github/workflows/track.yml)): runs daily at 09:00 IST, runs the tests, collects, commits the new data and dashboard back to the repository. Serving `docs/` with GitHub Pages gives a dashboard URL that updates itself. Setting a `SLACK_WEBHOOK_URL` secret turns the digest into a Slack message.
+- **GitHub Actions** ([.github/workflows/track.yml](.github/workflows/track.yml)): runs daily at 09:00 IST, runs the tests, collects, and commits the new data and dashboard back to the repository. Serving `docs/` with GitHub Pages gives a dashboard link that updates itself. Setting a `SLACK_WEBHOOK_URL` secret turns the digest into a Slack message.
 - **Local**: [run_daily.sh](run_daily.sh) on cron.
 
 Alerts are marked as sent only after delivery succeeds, so a failed post is retried on the next run.
@@ -115,24 +159,28 @@ Alerts are marked as sent only after delivery succeeds, so a failed post is retr
 
 | File | Use |
 |---|---|
-| [docs/index.html](docs/index.html) | Dashboard: head-to-head, price lists, price history, change log, news, source health |
+| [docs/index.html](docs/index.html) | Dashboard |
+| [docs/story.html](docs/story.html) | The same data as a scroll story |
+| [data/exports/digest-latest.md](data/exports/digest-latest.md) | Latest alert: findings, then changes, then sources needing attention |
 | [data/exports/current_prices.csv](data/exports/current_prices.csv) | Current price list with per-month equivalents |
 | [data/exports/changes.csv](data/exports/changes.csv) | Full change log |
 | [data/exports/news.csv](data/exports/news.csv) | Tagged headlines |
-| [data/exports/digest-latest.md](data/exports/digest-latest.md) | Latest alert digest |
 | data/tracker.db | SQLite database, queryable directly |
 
 ## Limits
 
 - Prices are App Store India list prices. In-app prices can differ on Android, on the web, or per user through experiments and promotions; Google Play exposes only a price band.
 - Apple shows the top ten or so purchases, not the full catalogue.
-- Archived history is as dense as the Internet Archive's captures: roughly quarterly here.
+- Revenue rank is iOS only and is a rank, not a revenue figure. On Android-heavy audiences it understates scale.
+- Rank and rating history starts on the first live run; only price history could be backfilled.
+- Archived history is as dense as the Internet Archive's captures.
 - News tagging is keyword-based and will mis-tag some headlines.
+- App Store customer reviews were a planned source, but Apple's public review feed returned nothing for these apps, so the system does not claim to read user sentiment.
 - Scrapers depend on page markup. The health check contains the damage when markup changes, but a parser fix is still manual.
 
 ## What I would build next
 
 1. **Logged-in price capture** on an Android emulator to see actual paywall prices, trial terms and A/B variants.
-2. **An LLM step** to summarise release notes and news into a weekly brief and to classify headlines better than keywords.
+2. **A language-model step** on top of the rule-based findings, to summarise release notes and news into a weekly brief.
 3. **More signals**: review text for complaints about pricing, ad-library creatives for promotional offers, job posts for product direction.
-4. **More countries**, since both companies price differently in the US.
+4. **More countries**: both companies list different plans and prices abroad.

@@ -5,25 +5,30 @@ import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from . import insights
 from .config import DATA, DOCS
-from .diff import rupees
 
 TEMPLATE = Path(__file__).with_name("dashboard.html")
 
 
 def build(cfg, db):
-    companies = [{"id": c["id"], "name": c["name"]} for c in cfg["company"]]
+    companies = [{"id": c["id"], "name": c["name"], "color": c.get("color"),
+                  "color_dark": c.get("color_dark") or c.get("color")} for c in cfg["company"]]
+    flagship = {c["id"]: str(c.get("appstore_id")) for c in cfg["company"]}
     view = {"generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "companies": companies, "current": {}, "history": {}, "health": [], "metrics": {}}
+            "companies": companies, "current": {}, "history": {}, "health": [], "metrics": {},
+            "portfolio": {}}
     for c in companies:
         cid = c["id"]
-        facts, prices = {}, []
+        facts, prices, apps = {}, [], []
         for row in db.execute(
                 "SELECT s.* FROM snapshots s JOIN (SELECT source, MAX(observed_at) m FROM snapshots "
                 "WHERE company=? AND status='ok' GROUP BY source) t "
                 "ON s.source=t.source AND s.observed_at=t.m WHERE s.company=?", (cid, cid)):
             for f in json.loads(row["facts"]):
-                if f["key"].startswith("iap:"):
+                if f["key"].startswith("app:"):
+                    apps.append({"id": f["key"][4:], "name": f["value"], **(f.get("detail") or {})})
+                elif f["key"].startswith("iap:"):
                     d = f.get("detail") or {}
                     months = d.get("months")
                     prices.append({"label": f["label"], "prices": f["value"], "kind": d.get("kind"),
@@ -62,11 +67,16 @@ def build(cfg, db):
         for row in db.execute("SELECT metric, observed_at, value FROM metrics WHERE company=? "
                               "ORDER BY observed_at", (cid,)):
             m.setdefault(row["metric"], []).append([row["observed_at"][:10], row["value"]])
-        view["metrics"][cid] = m
+        view["metrics"][cid] = {k: v for k, v in m.items() if ":" not in k}
+        latest = lambda key: (m.get(key) or [[None, None]])[-1][1]
+        view["portfolio"][cid] = [
+            {**a, "flagship": a["id"] == flagship[cid], "ratings": latest(f"ratings:{a['id']}"),
+             "gross": latest(f"gross_rank:{a['id']}"), "gross_genre": latest(f"gross_genre_rank:{a['id']}")}
+            for a in apps]
 
         for row in db.execute(
-                "SELECT source, status, error, observed_at, url, "
-                "(SELECT MAX(observed_at) FROM snapshots o WHERE o.company=s.company AND "
+                "SELECT source, status, error, last_seen checked, url, "
+                "(SELECT MAX(last_seen) FROM snapshots o WHERE o.company=s.company AND "
                 " o.source=s.source AND o.status='ok') last_ok FROM snapshots s WHERE company=? "
                 "AND observed_at=(SELECT MAX(observed_at) FROM snapshots x WHERE x.company=s.company "
                 "AND x.source=s.source)", (cid,)):
@@ -81,15 +91,18 @@ def build(cfg, db):
         "ORDER BY published_at DESC LIMIT 60")]
     runs = db.execute("SELECT COUNT(*) n, MIN(started_at) first, MAX(started_at) last FROM runs").fetchone()
     view["runs"] = dict(runs)
+    view["insights"] = insights.build(view)
     return view
 
 
 def write_dashboard(view, path=None):
+    """Render the dashboard, and beside it the same data told as a scroll story."""
     path = path or DOCS / "index.html"
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = json.dumps(view, ensure_ascii=False).replace("</", "<\\/")
-    path.write_text(TEMPLATE.read_text(encoding="utf-8").replace("/*__DATA__*/null", payload),
-                    encoding="utf-8")
+    for template, target in ((TEMPLATE, path), (TEMPLATE.with_name("story.html"), path.with_name("story.html"))):
+        target.write_text(template.read_text(encoding="utf-8").replace("/*__DATA__*/null", payload),
+                          encoding="utf-8")
     return path
 
 
@@ -134,6 +147,8 @@ def digest(view, db, pending_only=True):
     if not (changes or headlines or problems):
         return ""
     out = [f"# Competitor watch: {view['generated_at'][:10]}", ""]
+    if view.get("insights"):
+        out += ["## Worth knowing"] + [f"- {i['text']}" for i in view["insights"]] + [""]
     if changes:
         out.append(f"## {len(changes)} change(s) detected")
         for r in changes:

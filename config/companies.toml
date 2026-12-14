@@ -11,7 +11,9 @@ news_max_age_days = 120
 [[company]]
 id = "kukufm"
 name = "Kuku FM"
-color = "#2a78d6"
+# Brand colour, sampled from the app icon: light theme, then dark theme.
+color = "#1f1f1f"
+color_dark = "#ededed"
 appstore_id = "1551919780"
 play_package = "com.vlv.aravali"
 website = "https://kukufm.com/"
@@ -23,7 +25,8 @@ trial_offer = '(\d+ Day Free Trial[^!.]{0,80}?₹\s?\d+)'
 [[company]]
 id = "pocketfm"
 name = "Pocket FM"
-color = "#1baa6c"
+color = "#e51b4d"
+color_dark = "#f0476f"
 appstore_id = "1538433480"
 play_package = "com.radio.pocketfm"
 website = "https://www.pocketfm.com/"

@@ -4,212 +4,401 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Competitor Watch</title>
+<meta name="description" content="Competitor Watch is a dashboard comparing the pricing and product updates of two consumer apps. It opens with a one-sentence answer and a few findings, then shows each company's prices on one ruler and a timeline of price changes and app launches. Selecting any number or mark opens its detail: price lists, price history, app portfolio, releases and headlines. A competitive intelligence or price tracking report.">
 <style>
+/* Graphite neutrals for every surface; colour is kept for the two companies' marks. */
 :root {
   color-scheme: light;
-  --bg: #f6f6f4; --surface: #ffffff; --line: #e4e4e0; --text: #191919; --muted: #666666;
-  --series-1: #257de0; --series-2: #f47230;
-  --high: #c62f30; --medium: #a66a00; --low: #666666; --good: #0b7a2a;
-  --mark: #fff3cf; --chip: #efefec;
+  --page: #fafafa; --sheet: #ffffff; --raised: #f4f4f5; --rule: rgba(23, 23, 23, .08);
+  --ink: #171717; --soft: #525252; --muted: #737373;
+  --a: #257de0; --b: #f47230; --up: #dc2626; --down: #16a34a;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --bg: #111111; --surface: #191919; --line: #2e2e2e; --text: #efefef; --muted: #9c9c9c;
-    --series-1: #338ced; --series-2: #e76624;
-    --high: #eb6263; --medium: #d28e05; --low: #9c9c9c; --good: #0aac23;
-    --mark: #3d3312; --chip: #262626;
+    --page: #141415; --sheet: #19191b; --raised: #232325; --rule: rgba(237, 237, 237, .08);
+    --ink: #ededed; --soft: #a1a1a6; --muted: #85858b;
+    --a: #338ced; --b: #e76624; --up: #e5484d; --down: #4cc38a;
   }
 }
+/* Backdrop: each company's colour as a soft light from its own corner, under a fine paper grain. */
+:root { --glow-a: 5%; --glow-b: 10%; }
+@media (prefers-color-scheme: dark) { :root { --glow-a: 7%; --glow-b: 17%; } }
+html { background: var(--page); }
+html::after, body::before, body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+html::after { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+body::before { background: radial-gradient(75vmax 60vmax at -5% -10%, color-mix(in srgb, var(--a) var(--glow-a), transparent), transparent 70%); }
+body::after { background: radial-gradient(80vmax 65vmax at 105% 105%, color-mix(in srgb, var(--b) var(--glow-b), transparent), transparent 70%); }
+body::before, body::after { transition: opacity 1200ms cubic-bezier(0.22, 1, 0.36, 1); }
+body[data-who="0"]::after, body[data-who="1"]::before { opacity: .2; }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text);
-  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-main { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
-h1 { font-size: 24px; margin: 0 0 4px; letter-spacing: -0.01em; }
-h2 { font-size: 16px; margin: 0 0 4px; }
-.sub, .note { color: var(--muted); }
-.note { font-size: 12.5px; margin: 0 0 12px; max-width: 80ch; }
-section { background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
-  padding: 18px 20px; margin-top: 16px; }
-.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; }
-.c0 { background: var(--series-1); } .c1 { background: var(--series-2); }
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 16px; }
-.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
-.tile b { display: block; font-size: 26px; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.tile span { color: var(--muted); font-size: 12.5px; }
+body { margin: 0; color: var(--ink);
+  font: 15px/24px "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+main { max-width: 912px; margin: 0 auto; padding: 56px 24px 80px; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+button:focus-visible, a:focus-visible, tr:focus-visible, circle:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+a { color: inherit; text-underline-offset: 4px; }
+.soft { color: var(--soft); }
+/* The signature: a changed price is written the way a shop re-tickets it. */
+s { color: var(--muted); text-decoration-thickness: 1px; margin-right: .3em; }
+
+.checked { color: var(--muted); font: 13px/20px var(--mono); margin: 0 0 12px; }
+h1 { font-size: clamp(28px, 4.2vw, 36px); line-height: 1.2; font-weight: 500; margin: 0; max-width: 22em; text-wrap: balance; }
+h1 s { font-weight: 400; }
+
+.knowing { margin: 32px 0 0; padding: 0; list-style: none; max-width: 44em; border-left: 2px solid var(--ink); }
+.knowing button { padding: 4px 0 4px 20px; font-size: 16px; line-height: 24px; width: 100%; color: var(--soft);
+  transition: color 140ms var(--ease); }
+.knowing li + li button { padding-top: 8px; }
+.knowing button:hover { color: var(--ink); }
+
+.sheet { background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; margin-top: 48px; overflow: hidden; }
+.versus { display: grid; grid-template-columns: 1fr 1fr; }
+.versus > div { padding: 24px 28px; }
+.versus > div + div { border-left: 1px solid var(--rule); }
+.name { font-weight: 500; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+.swatch { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.s0 { background: var(--a); } .s1 { background: var(--b); }
+.model { color: var(--soft); margin: 0; }
+.figure { font-size: 48px; line-height: 48px; font-weight: 500; letter-spacing: -0.02em; margin-top: 20px;
+  font-variant-numeric: tabular-nums; }
+.figure small { font-size: 15px; line-height: 24px; font-weight: 400; letter-spacing: 0; color: var(--soft);
+  display: block; margin: 4px 0 20px; }
+dl { margin: 0; display: grid; grid-template-columns: 1fr auto; row-gap: 8px; }
+dt { color: var(--soft); } dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.more { margin: 16px 20px 0 0; color: var(--soft); text-decoration: underline; text-underline-offset: 4px;
+  text-decoration-color: var(--muted); transition: color 140ms var(--ease); }
+.more:hover { color: var(--ink); }
+.strip { border-top: 1px solid var(--rule); padding: 20px 28px 16px; }
+.cap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; color: var(--soft); margin-bottom: 4px; }
+.key { display: inline-flex; align-items: center; gap: 8px; margin-left: 16px; }
+.key i { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); display: inline-block; }
+.key i.ring { background: none; border: 2px solid var(--muted); }
+
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { fill: var(--muted); font: 12px var(--mono); }
+svg text.ink { fill: var(--ink); font: 13px "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+svg text.fig { fill: var(--ink); font: 12px var(--mono); }
+svg text.fig .was { fill: var(--muted); text-decoration: line-through; }
+svg .grid { stroke: var(--rule); stroke-width: 1; }
+svg .fa { fill: var(--a); } svg .fb { fill: var(--b); }
+svg .ra { fill: var(--sheet); stroke: var(--a); stroke-width: 2; } svg .rb { fill: var(--sheet); stroke: var(--b); stroke-width: 2; }
+svg .dot { stroke: var(--sheet); stroke-width: 2; }
+svg .tick { opacity: .4; }
+svg .launch { stroke-width: 2; fill: var(--sheet); cursor: pointer; } svg .la { stroke: var(--a); } svg .lb { stroke: var(--b); }
+svg .hit { fill: transparent; }
+svg [data-jump] { cursor: pointer; }
+#tip { position: fixed; z-index: 5; pointer-events: none; background: var(--ink); color: var(--page);
+  padding: 8px 12px; border-radius: 8px; font-size: 13px; line-height: 20px; max-width: 280px; opacity: 0;
+  transition: opacity 140ms var(--ease); }
+#tip.on { opacity: 1; }
+
+.window { display: flex; justify-content: space-between; align-items: baseline; margin: 56px 0 12px; }
+.window b { font-size: 18px; font-weight: 500; }
+.window select { font: inherit; color: var(--ink); background: var(--sheet); border: 1px solid var(--rule);
+  border-radius: 8px; padding: 4px 8px; }
+.changes { background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; }
+.changes.alone { margin-top: 24px; }
+.timeline { padding: 20px 28px 8px; }
+.counts { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule); padding: 0 28px; }
+.count { padding: 16px 16px 12px 0; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.count b { display: block; font-size: 32px; line-height: 36px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.count span { color: var(--soft); transition: color 140ms var(--ease); }
+.count:hover span, .count[aria-selected="true"] span { color: var(--ink); }
+.count[aria-selected="true"] { border-bottom-color: var(--ink); }
+
+.panel { padding: 16px 28px 20px; }
+.panel h2 { font-size: 18px; line-height: 24px; font-weight: 500; margin: 4px 0; }
+.panel p { color: var(--soft); margin: 0 0 12px; max-width: 62ch; }
 .scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; }
-th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
-th { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; }
-td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-tr:last-child td { border-bottom: 0; }
-.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 24px; }
-.chip { display: inline-block; background: var(--chip); border-radius: 999px; padding: 1px 9px;
-  font-size: 11.5px; margin: 0 4px 2px 0; white-space: nowrap; }
-.sev { font-weight: 600; font-size: 11.5px; letter-spacing: .03em; white-space: nowrap; }
-.sev.high { color: var(--high); } .sev.medium { color: var(--medium); } .sev.low { color: var(--low); }
-.ok { color: var(--good); font-weight: 600; } .bad { color: var(--high); font-weight: 600; }
-.filters { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
-select { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line);
-  border-radius: 6px; padding: 5px 8px; }
-.matrix td, .matrix th { font-size: 12.5px; padding: 5px 8px; }
-.matrix td:first-child, .matrix th:first-child { white-space: nowrap; position: sticky; left: 0; background: var(--surface); }
-.matrix td.changed { background: var(--mark); font-weight: 600; }
-.matrix td.empty { color: var(--line); }
-.matrix th.live { color: var(--text); }
-a { color: inherit; }
-.feed td:nth-child(1) { white-space: nowrap; color: var(--muted); }
-.small { font-size: 12.5px; color: var(--muted); }
-.empty-state { color: var(--muted); padding: 10px 0; }
+th, td { text-align: left; padding: 8px 16px 8px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-weight: 400; color: var(--muted); white-space: nowrap; }
+tr:last-child > td { border-bottom: 0; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+th.num:last-child, td.num:last-child { padding-right: 0; }
+td.when { white-space: nowrap; color: var(--muted); width: 1%; font: 13px/24px var(--mono); }
+td.who { white-space: nowrap; width: 1%; }
+.who .swatch { display: inline-block; margin-right: 8px; width: 8px; height: 8px; }
+.up { color: var(--up); } .down { color: var(--down); }
+.note { color: var(--muted); margin-left: 8px; }
+tr.opens { cursor: pointer; }
+tr.opens td { transition: background-color 140ms var(--ease); }
+tr.opens:hover td { background: var(--raised); }
+tr.trail td { background: var(--raised); padding: 12px 16px; }
+.trail ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 24px; font-variant-numeric: tabular-nums; }
+.trail li span { color: var(--muted); margin-right: 8px; font: 13px var(--mono); }
+.matrix th, .matrix td { padding: 8px 12px 8px 0; font-size: 13px; line-height: 20px; }
+.matrix th.num { font-family: var(--mono); font-size: 12px; }
+.matrix td:first-child { white-space: nowrap; }
+.matrix td.moved { font-weight: 500; box-shadow: inset 0 -2px 0 var(--ink); }
+.nothing { color: var(--soft); padding: 12px 0 4px; }
+
+footer { margin-top: 32px; color: var(--muted); display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+footer button { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--muted); transition: color 140ms var(--ease); }
+footer button:hover { color: var(--ink); }
+.bad { color: var(--up); }
+
+@media (max-width: 640px) {
+  .versus { grid-template-columns: 1fr; }
+  .versus > div + div { border-left: 0; border-top: 1px solid var(--rule); }
+  .counts { grid-template-columns: 1fr 1fr; }
+  .count b { font-size: 28px; }
+  .figure { font-size: 40px; }
+}
 </style>
 </head>
 <body>
 <main id="app"></main>
+<div id="tip" role="status"></div>
 <script>
 const D = /*__DATA__*/null;
-const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// Company colours come from the config, so the charts wear each brand's own colour.
+if (D && D.companies.every(c => c.color)) {
+  const v = k => D.companies.slice(0, 2).map((c, i) => `--${"ab"[i]}:${c[k]}`).join(";");
+  document.head.insertAdjacentHTML("beforeend",
+    `<style>:root{${v("color")}}@media (prefers-color-scheme: dark){:root{${v("color_dark")}}}</style>`);
+}
+
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const inr = v => Array.isArray(v) ? v.map(inr).join(" / ") : "₹" + Number(v).toLocaleString("en-IN");
-const day = s => s ? new Date(s).toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"}) : "–";
-const idx = Object.fromEntries(D.companies.map((c, i) => [c.id, i]));
-const who = id => `<span class="dot c${idx[id]}"></span>${esc(D.companies[idx[id]].name)}`;
-const big = n => n >= 1e7 ? (n / 1e7).toFixed(1) + " Cr" : n >= 1e5 ? (n / 1e5).toFixed(1) + " L" : Number(n).toLocaleString("en-IN");
-const fact = (id, key) => (D.current[id].facts[key] || {});
-const last = (id, m) => { const s = D.metrics[id][m]; return s && s.length ? s[s.length - 1][1] : null; };
-const sevLabel = {high: "HIGH", medium: "MEDIUM", low: "LOW"};
+const day = s => s ? new Date(s).toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"}) : "never";
+const month = s => new Date(s).toLocaleDateString("en-GB", {month: "short", year: "numeric"});
+const order = Object.fromEntries(D.companies.map((c, i) => [c.id, i]));
+const nameOf = id => D.companies[order[id]].name;
+const tag = id => `<span class="swatch s${order[id]}"></span>${esc(nameOf(id))}`;
+const fact = (id, key) => D.current[id].facts[key] || {};
+const big = n => n >= 1e7 ? (n / 1e7).toFixed(1) + " crore" : Number(n).toLocaleString("en-IN");
+const metric = (id, m) => { const s = D.metrics[id][m]; return s && s.length ? s[s.length - 1][1] : null; };
 
-function header() {
-  const bad = D.health.filter(h => h.status !== "ok").length;
-  const first = D.companies.map(c => (D.history[c.id].dates[0] || {}).date).filter(Boolean).sort()[0];
-  return `<h1>Competitor Watch: ${D.companies.map(c => esc(c.name)).join(" vs ")}</h1>
-  <div class="sub">Last checked ${day(D.runs.last)} · ${D.runs.n} automated run${D.runs.n == 1 ? "" : "s"} ·
-  price history back to ${day(first)} ·
-  <span class="${bad ? "bad" : "ok"}">${bad ? "⚠ " + bad + " source(s) need attention" : "✓ all " + D.health.length + " sources healthy"}</span></div>`;
+const REPRICE = ["price_increase", "price_decrease", "price_changed", "offer_changed", "offer_added", "offer_removed", "price_band_changed"];
+const CATALOGUE = ["iap_listed", "iap_delisted", "price_point_added", "price_point_removed", "added", "removed"];
+const one = (list, singular, plural) => list.length === 1 ? singular : plural;
+// The address remembers what is open, so a view can be bookmarked or shared.
+const state = {months: 12, open: "prices", trail: null};
+new URLSearchParams(location.hash.slice(1)).forEach((v, k) => { if (k in state) state[k] = k === "months" ? Number(v) : v; });
+
+const since = () => state.months ? new Date(Date.now() - state.months * 30.44 * 864e5).toISOString() : "";
+const inWindow = c => c.effective_at >= since();
+const lists = () => ({
+  prices: D.changes.filter(c => REPRICE.includes(c.change_type) && inWindow(c)),
+  catalogue: D.changes.filter(c => CATALOGUE.includes(c.change_type) && inWindow(c)),
+  releases: D.changes.filter(c => c.change_type === "release" && inWindow(c)),
+  news: D.news.filter(n => n.published_at >= since()),
+});
+
+/* ---- the sentence at the top ---- */
+const plain = c => c.summary.replace(/ \([+-]\d+%\).*$/, "").replace(/ → /g, " to ");
+const item = c => esc(c.label.replace(/^Buy /, ""));
+const retag = c => `<s>${inr(c.old_value)}</s>${inr(c.new_value)}`;          // old price struck, new beside it
+const isReprice = c => ["price_increase", "price_decrease", "price_changed"].includes(c.change_type);
+function headline() {
+  const moves = D.changes.filter(isReprice);
+  const today = moves.filter(c => c.effective_at.slice(0, 10) === (D.runs.last || "").slice(0, 10) && c.origin === "live");
+  if (today.length) return `${esc(nameOf(today[0].company))} changed a price today: ${item(today[0])} ${retag(today[0])}` +
+    (today.length > 1 ? `, and ${today.length - 1} more below` : "");
+  if (!moves.length) return "No price changes recorded yet";
+  const m = moves[0];
+  return `No price changes since the last check. The most recent was ${esc(nameOf(m.company))} in ${month(m.effective_at)}: ${item(m)} ${retag(m)}`;
 }
 
-function tiles() {
-  const since = new Date(Date.now() - 365 * 864e5).toISOString();
-  const recent = D.changes.filter(c => c.effective_at >= since);
-  const price = recent.filter(c => c.change_type.startsWith("price_"));
-  const t = (n, label) => `<div class="tile"><b>${n}</b><span>${label}</span></div>`;
-  return `<div class="tiles">
-    ${t(price.length, "price changes on listed items, last 12 months")}
-    ${t(recent.filter(c => c.change_type === "iap_listed").length, "new items entering the price list, last 12 months")}
-    ${t(recent.filter(c => c.change_type === "release").length, "app releases observed, last 12 months")}
-    ${t(D.news.filter(n => /pricing|launch/.test(n.tags)).length, "recent headlines tagged pricing or launch")}
-  </div>`;
-}
-
-function model(id) {
-  const p = D.current[id].prices, coins = p.filter(x => x.kind === "coin_pack").length;
-  const subs = p.filter(x => x.kind === "subscription").length;
-  if (!p.length) return "–";
-  const lead = coins > subs ? "Pay-per-episode coins" : "Subscription";
-  return `${lead} <span class="small">(${subs} subscription, ${coins} coin SKUs in top list)</span>`;
-}
-
-function headToHead() {
+/* ---- two companies ---- */
+function company(id) {
+  const p = D.current[id].prices, all = p.flatMap(x => x.prices);
+  const subs = p.filter(x => x.kind === "subscription"), coins = p.filter(x => x.kind === "coin_pack");
+  const model = !p.length ? "No prices captured yet" : coins.length > subs.length
+    ? "Sells coins to unlock episodes" : "Sells subscriptions";
+  const monthly = subs.filter(x => x.per_month).flatMap(x => x.per_month.map(v => [v, x.label])).sort((a, b) => a[0] - b[0])[0];
+  const flat = subs.find(x => !x.months);
+  const v = fact(id, "ios_version"), apps = D.portfolio[id] || [], flag = apps.find(a => a.flagship);
+  const cheapestCoin = coins.length ? Math.min(...coins.flatMap(x => x.prices)) : null;
+  const sellsCoins = coins.length > subs.length;
+  const hero = !p.length ? ["–", "no prices captured yet"]
+    : sellsCoins ? [inr(cheapestCoin), "for the smallest coin pack"]
+    : monthly ? [inr(monthly[0]), "a month, on " + monthly[1]] : [inr(Math.min(...all)), "cheapest purchase"];
   const rows = [
-    ["Monetisation model", id => model(id)],
-    ["Cheapest listed purchase", id => { const v = D.current[id].prices.flatMap(p => p.prices); return v.length ? inr(Math.min(...v)) : "–"; }],
-    ["Lowest effective monthly subscription", id => {
-      const v = D.current[id].prices.filter(p => p.per_month).flatMap(p => p.per_month.map(m => [m, p.label]));
-      const flat = D.current[id].prices.filter(p => p.kind === "subscription" && !p.months);
-      if (v.length) { v.sort((a, b) => a[0] - b[0]); return `${inr(v[0][0])}/mo <span class="small">(${esc(v[0][1])})</span>`; }
-      return flat.length ? `${inr(flat[0].prices)} <span class="small">(${esc(flat[0].label)}, period not stated)</span>` : "–"; }],
-    ["Google Play price band", id => { const v = fact(id, "play_iap_range").value; return v ? `${inr(v[0])} – ${inr(v[1])}` : "–"; }],
-    ["Web offer", id => esc(fact(id, "web:trial_offer").value || "none detected")],
-    ["Latest iOS release", id => { const f = fact(id, "ios_version"); return f.value ? `${esc(f.value)} <span class="small">· ${day((f.detail || {}).released)}</span>` : "–"; }],
-    ["iOS release notes", id => `<span class="small">${esc(((fact(id, "ios_version").detail || {}).notes || "–").slice(0, 220))}</span>`],
-    ["Latest Android update", id => day(fact(id, "android_updated").value)],
-    ["Android release notes", id => `<span class="small">${esc(((fact(id, "android_updated").detail || {}).notes || "–").slice(0, 220))}</span>`],
-    ["Google Play installs", id => last(id, "play_installs") ? big(last(id, "play_installs")) : "–"],
-    ["Rating (App Store / Play)", id => `${last(id, "ios_rating") ?? "–"} / ${last(id, "play_rating") ?? "–"}`],
-    ["Store positioning", id => esc(fact(id, "ios_title").value || "–")],
+    sellsCoins ? ["Subscription", monthly ? `${inr(monthly[0])} a month` : flat ? inr(flat.prices) : "none listed"]
+               : ["Cheapest purchase", all.length ? inr(Math.min(...all)) : "none listed"],
+    ["Last update", v.value ? day((v.detail || {}).released) : "unknown"],
+    ["Revenue rank", flag && flag.gross_genre ? `#${flag.gross_genre} in ${esc(flag.genre)}` : "outside the top 100"],
   ];
-  return `<section><h2>Head to head, today</h2>
-  <p class="note">Latest value of every tracked field, straight from the newest good snapshot of each source.</p>
-  <div class="scroll"><table><tr><th></th>${D.companies.map(c => `<th>${who(c.id)}</th>`).join("")}</tr>
-  ${rows.map(([label, fn]) => `<tr><th>${label}</th>${D.companies.map(c => `<td>${fn(c.id)}</td>`).join("")}</tr>`).join("")}
-  </table></div></section>`;
+  return `<div><div class="name">${tag(id)}</div><div class="model">${model}</div>
+    <div class="figure">${hero[0]}<small>${esc(hero[1])}</small></div>
+    <dl>${rows.map(([k, val]) => `<dt>${k}</dt><dd>${val}</dd>`).join("")}</dl>
+    <button class="more" data-open="company:${id}">Every price and its history</button>
+    <button class="more" data-open="apps:${id}">${apps.length} ${apps.length === 1 ? "app" : "apps"} from this company</button></div>`;
 }
 
-function priceLists() {
-  const kind = {subscription: "Subscription", coin_pack: "Coin pack", other: "Other"};
-  return `<section><h2>Current price list</h2>
-  <p class="note">Top in-app purchases as published on the App Store (India). “Per month” spreads longer plans over their billing period so plans of different lengths compare fairly. Several prices on one name are separate SKUs sharing that name.</p>
-  <div class="grid2">${D.companies.map(c => `<div><h2>${who(c.id)}</h2><div class="scroll"><table>
-    <tr><th>Item</th><th>Type</th><th class="num">Price</th><th class="num">Per month</th></tr>
-    ${D.current[c.id].prices.map(p => `<tr><td>${esc(p.label)}</td><td>${kind[p.kind] || "–"}</td>
-      <td class="num">${inr(p.prices)}</td><td class="num">${p.per_month ? inr(p.per_month) : "–"}</td></tr>`).join("")
-      || `<tr><td colspan="4" class="empty-state">No prices captured yet.</td></tr>`}
-  </table></div></div>`).join("")}</div></section>`;
+/* ---- every price on one ruler: shows at a glance who sells small and who sells big ---- */
+const W = 844, GUTTER = 96;
+function ladder() {
+  const top = Math.max(100, ...D.companies.flatMap(c => D.current[c.id].prices.flatMap(p => p.prices)));
+  const max = Math.ceil(top / 100) * 100, x = v => GUTTER + v / max * (W - GUTTER - 14);
+  const step = max > 600 ? 300 : 100, ticks = []; for (let v = 0; v <= max; v += step) ticks.push(v);
+  const lanes = D.companies.map((c, i) => { const y = 26 + i * 34, cls = i ? "b" : "a";
+    const marks = D.current[c.id].prices.flatMap(p => p.prices.map(v => ({v, p}))).sort((m, n) => n.v - m.v);
+    return `<text class="ink" x="0" y="${y + 4}">${esc(c.name)}</text>
+      <line class="grid" x1="${GUTTER}" x2="${W}" y1="${y}" y2="${y}"/>` + marks.map(({v, p}) =>
+      `<circle class="${p.kind === "coin_pack" ? "r" + cls : "dot f" + cls}" cx="${x(v).toFixed(1)}" cy="${y}" r="${p.kind === "coin_pack" ? 4.5 : 6.5}"
+        data-tip="${esc(c.name + ": " + p.label + ", " + inr(v))}"/>`).join(""); }).join("");
+  const H = 26 + D.companies.length * 34 + 14;
+  return `<div class="strip"><div class="cap"><span>Every price on sale today</span>
+    <span><span class="key"><i></i>subscription</span><span class="key"><i class="ring"></i>coin pack</span></span></div>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="All current prices for both companies on one scale">
+    ${lanes}${ticks.map(v => `<text x="${x(v)}" y="${H - 2}" text-anchor="middle">${inr(v)}</text>`).join("")}</svg></div>`;
 }
 
-function history() {
-  return `<section><h2>Price history</h2>
-  <p class="note">One column each time the price list differed from the previous snapshot, plus the latest. Older columns are archived copies of the same App Store page from the Internet Archive, parsed by the same parser; the newest columns are this tracker's own runs. A highlighted cell differs from the previous time that item was seen. A blank means the item was not in Apple's top list that day, which can reflect popularity as well as availability.</p>
-  ${D.companies.map(c => { const H = D.history[c.id];
-    if (!H.dates.length) return `<h2>${who(c.id)}</h2><div class="empty-state">No snapshots yet.</div>`;
-    return `<h2 style="margin-top:14px">${who(c.id)}</h2><div class="scroll"><table class="matrix">
-    <tr><th>Item</th>${H.dates.map(d => `<th class="num ${d.origin === "live" ? "live" : ""}">${esc(d.date.slice(0, 7))}</th>`).join("")}</tr>
-    ${H.rows.map(r => { let prev = null;
-      return `<tr><td>${esc(r.label)}</td>${H.dates.map((d, i) => { const v = r.cells[i];
-        if (!v) return `<td class="num empty">·</td>`;
-        const changed = prev && JSON.stringify(prev) !== JSON.stringify(v); prev = v;
-        return `<td class="num ${changed ? "changed" : ""}">${v.map(x => Number(x).toLocaleString("en-IN")).join("/")}</td>`; }).join("")}</tr>`; }).join("")}
-    </table></div>`; }).join("")}</section>`;
+/* ---- every change on one timeline; price changes are the labelled dots ---- */
+function timeline() {
+  const dates = D.companies.flatMap(c => D.history[c.id].dates.map(d => d.date)).sort();
+  if (!dates.length) return "";
+  const t0 = new Date(dates[0]).getTime(), t1 = Date.now(), x = t => GUTTER + (new Date(t).getTime() - t0) / (t1 - t0) * (W - GUTTER - 14);
+  const years = []; for (let y = new Date(t0).getFullYear() + 1; y <= new Date(t1).getFullYear(); y++) years.push(y);
+  const H = 58 + D.companies.length * 46;
+  const lanes = D.companies.map((c, i) => { const y = 50 + i * 46, cls = i ? "b" : "a";
+    const mine = D.changes.filter(ch => ch.company === c.id);
+    const ticks = mine.filter(ch => CATALOGUE.includes(ch.change_type)).map(ch => { const px = x(ch.effective_at).toFixed(1);
+      return `<rect class="tick f${cls}" x="${px - 1}" y="${y - 7}" width="2" height="14"/>
+        <rect class="hit" x="${px - 5}" y="${y - 10}" width="10" height="20" data-tip="${esc(day(ch.effective_at) + ": " + ch.summary)}"/>`; }).join("");
+    const dots = mine.filter(ch => REPRICE.includes(ch.change_type)).map(ch => {
+      const px = x(ch.effective_at), was = inr(ch.old_value), now = inr(ch.new_value), right = px + (was.length + now.length + 1) * 7.4 > W;
+      return `<circle class="dot f${cls}" cx="${px.toFixed(1)}" cy="${y}" r="7" tabindex="0" data-jump="${esc(ch.company + "|" + ch.label + "|" + ch.effective_at)}"
+          data-tip="${esc(day(ch.effective_at) + ": " + plain(ch))}"/>
+        <text class="fig" x="${(px + (right ? 7 : -7)).toFixed(1)}" y="${y - 16}" text-anchor="${right ? "end" : "start"}"><tspan class="was">${was}</tspan> ${now}</text>`; }).join("");
+    const launches = (D.portfolio[c.id] || []).filter(a => !a.flagship && new Date(a.released).getTime() > t0).map(a => {
+      const px = x(a.released).toFixed(1);
+      return `<rect class="launch l${cls}" x="${px - 4.5}" y="${y - 4.5}" width="9" height="9" transform="rotate(45 ${px} ${y})"
+        data-open="apps:${c.id}" data-tip="${esc("Launched " + a.name + ", " + day(a.released))}"/>`; }).join("");
+    return `<text class="ink" x="0" y="${y + 4}">${esc(c.name)}</text>
+      <line class="grid" x1="${GUTTER}" x2="${W}" y1="${y}" y2="${y}"/>${ticks}${launches}${dots}`; }).join("");
+  return `<div class="timeline"><div class="cap">Dots are price changes, diamonds are new apps, thin marks are items joining or leaving the price list. Select a dot or diamond for detail.</div>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Timeline of price and catalogue changes for both companies">
+    ${years.map(y => `<line class="grid" x1="${x(y + "-01-01")}" x2="${x(y + "-01-01")}" y1="22" y2="${H - 22}"/>
+      <text x="${x(y + "-01-01")}" y="${H - 6}" text-anchor="middle">${y}</text>`).join("")}${lanes}</svg></div>`;
 }
 
-function feed() {
-  const opt = (v, l) => `<option value="${v}">${l}</option>`;
-  return `<section><h2>Change log</h2>
-  <p class="note">Every difference between two consecutive good snapshots of a source. HIGH: a listed price or offer changed. MEDIUM: an item entered or left the list, positioning text changed, or a release with real notes. LOW: routine release.</p>
-  <div class="filters">
-    <select id="f-co">${opt("", "All companies")}${D.companies.map(c => opt(c.id, esc(c.name))).join("")}</select>
-    <select id="f-cat">${opt("", "All categories")}${opt("pricing", "Pricing")}${opt("product", "Product")}${opt("offer", "Offers")}</select>
-    <select id="f-sev">${opt("", "All severities")}${opt("high", "High")}${opt("medium", "Medium")}${opt("low", "Low")}</select>
-  </div><div class="scroll"><table class="feed" id="feed"></table></div></section>`;
+/* ---- drill-down panels ---- */
+function trail(c) {
+  const H = D.history[c.company], row = H.rows.find(r => r.label === c.label);
+  if (!row) return "";
+  // Only the moments the price was first seen, changed, and last seen.
+  const seen = H.dates.map((d, i) => [d, row.cells[i]]).filter(([, v]) => v);
+  let prev = null;
+  const steps = seen.map(([d, v], i) => {
+    const moved = prev && JSON.stringify(prev) !== JSON.stringify(v); prev = v;
+    if (i && !moved && i < seen.length - 1) return "";
+    const was = moved ? `<s>${inr(seen[i - 1][1])}</s>` : "";
+    return `<li><span>${i === seen.length - 1 && !moved ? "still " : ""}${month(d.date)}</span>${was}${inr(v)}</li>`; }).join("");
+  return `<tr class="trail"><td colspan="3"><ol>${steps}</ol></td></tr>`;
 }
 
-function drawFeed() {
-  const co = document.getElementById("f-co").value, cat = document.getElementById("f-cat").value,
-        sev = document.getElementById("f-sev").value;
-  const rows = D.changes.filter(c => (!co || c.company === co) && (!cat || c.category === cat) && (!sev || c.severity === sev));
-  document.getElementById("feed").innerHTML =
-    `<tr><th>Seen</th><th>Company</th><th>Severity</th><th>What changed</th><th>Compared with</th><th>Source</th></tr>` +
-    (rows.map(c => `<tr><td>${day(c.effective_at)}</td><td>${who(c.company)}</td>
-      <td><span class="sev ${c.severity}">${sevLabel[c.severity]}</span></td><td>${esc(c.summary)}</td>
-      <td class="small">${day(c.previous_at)}</td>
-      <td class="small">${esc(c.source.replace("_", " "))}${c.origin === "wayback" ? " (archive)" : ""}</td></tr>`).join("")
-     || `<tr><td colspan="6" class="empty-state">No changes match. The first run only sets a baseline; changes appear from the second run on.</td></tr>`);
+function changeRows(rows, canOpen) {
+  if (!rows.length) return `<div class="nothing">Nothing in this period. Try “since tracking began”.</div>`;
+  return `<div class="scroll"><table>${rows.map(c => {
+    const key = c.company + "|" + c.label + "|" + c.effective_at;
+    const has = canOpen && c.key.startsWith("iap:");
+    const dir = c.delta_pct > 0 ? "up" : "down";
+    const pct = c.delta_pct ? `<span class="note ${dir}">${dir} ${Math.abs(Math.round(c.delta_pct))}%</span>` : "";
+    const text = isReprice(c) ? `${item(c)} ${retag(c)}` : esc(c.summary.replace(/ → /g, " to "));
+    return `<tr class="${has ? "opens" : ""}" ${has ? `data-trail="${esc(key)}" tabindex="0"` : ""}>
+      <td class="when">${day(c.effective_at)}</td><td class="who">${tag(c.company)}</td><td>${text}${pct}</td></tr>` +
+      (has && state.trail === key ? trail(c) : "");
+  }).join("")}</table></div>`;
 }
 
-function news() {
-  return `<section><h2>In the news</h2>
-  <p class="note">Headlines from Google News, tagged by keyword. Catches launches, pricing moves and funding that never touch a pricing page.</p>
-  <div class="scroll"><table>
-  <tr><th>Date</th><th>Company</th><th>Headline</th><th>Tags</th></tr>
-  ${D.news.slice(0, 30).map(n => `<tr><td class="small" style="white-space:nowrap">${day(n.published_at)}</td><td style="white-space:nowrap">${who(n.company)}</td>
-    <td><a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.title)}</a> <span class="small">· ${esc(n.publisher)}</span></td>
-    <td>${n.tags.split(",").filter(Boolean).map(t => `<span class="chip">${esc(t)}</span>`).join("")}</td></tr>`).join("")
-    || `<tr><td colspan="4" class="empty-state">No headlines yet.</td></tr>`}
-  </table></div></section>`;
+function panel() {
+  const L = lists(), o = state.open;
+  if (o === "prices") return `<p>Prices and offers that changed. Select a row to see that item's full price trail.</p>` + changeRows(L.prices, true);
+  if (o === "catalogue") return `<p>Items that joined or left each app's top purchases, and new price points under an existing name</p>` + changeRows(L.catalogue, true);
+  if (o === "releases") return `<p>App updates, with what each company said about them</p>` + changeRows(L.releases, false);
+  if (o === "news") return !L.news.length ? `<div class="nothing">No headlines in this period</div>` :
+    `<p>Coverage of both companies. Headlines older than four months are not collected.</p>
+    <div class="scroll"><table>${L.news.slice(0, 40).map(n => `<tr><td class="when">${day(n.published_at)}</td>
+    <td class="who">${tag(n.company)}</td><td><a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.title)}</a>
+    <span class="soft">${esc(n.publisher)}</span></td></tr>`).join("")}</table></div>`;
+  if (o === "sources") return `<h2>Where the data comes from</h2>
+    <p>A source that fails or returns a page without prices is set aside, so a broken fetch is never reported as a competitor's change.</p>
+    <div class="scroll"><table><tr><th>Company</th><th>Source</th><th>Last answered</th><th></th></tr>
+    ${D.health.map(h => `<tr><td class="who">${tag(h.company)}</td><td>${esc(h.source.replace(/_/g, " "))}</td>
+      <td>${day(h.last_ok)}</td><td class="${h.status === "ok" ? "soft" : "bad"}">${h.status === "ok" ? "Working" : esc(h.error || h.status)}</td></tr>`).join("")}
+    </table></div>`;
+  if (o.startsWith("apps:")) {
+    const id = o.slice(5), apps = [...(D.portfolio[id] || [])].sort((a, b) => b.flagship - a.flagship || b.released.localeCompare(a.released));
+    const recent = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
+    return `<h2>Apps from the company behind ${esc(nameOf(id))}</h2>
+    <p>Every app on its App Store developer account. A new entry here is a launch. Revenue rank is the app's place among top-grossing apps in its category in India; a blank means outside the top 100.</p>
+    <div class="scroll"><table><tr><th>App</th><th>Category</th><th>Launched</th><th class="num">Ratings</th><th class="num">Revenue rank</th></tr>
+    ${apps.map(a => `<tr><td>${esc(a.name)}${a.released >= recent && !a.flagship ? `<span class="note">new</span>` : ""}</td><td class="soft">${esc(a.genre)}</td>
+      <td class="when">${day(a.released)}</td><td class="num">${a.ratings == null ? "" : Number(a.ratings).toLocaleString("en-IN")}</td>
+      <td class="num">${a.gross_genre ? "#" + a.gross_genre : ""}</td></tr>`).join("")}</table></div>`;
+  }
+  if (o.startsWith("company:")) {
+    const id = o.slice(8), H = D.history[id], kind = {subscription: "Subscription", coin_pack: "Coin pack", other: "Other"};
+    return `<h2>${esc(nameOf(id))}: prices today</h2>
+    <p>Top in-app purchases on the App Store in India. “A month” spreads longer plans over their billing period. Two prices on one name are separate versions of that plan.</p>
+    <div class="scroll"><table><tr><th>Item</th><th>Type</th><th class="num">Price</th><th class="num">A month</th></tr>
+    ${D.current[id].prices.map(p => `<tr><td>${esc(p.label)}</td><td class="soft">${kind[p.kind] || ""}</td>
+      <td class="num">${inr(p.prices)}</td><td class="num">${p.per_month ? inr(p.per_month) : ""}</td></tr>`).join("")}</table></div>
+    <h2 style="margin-top:26px">${esc(nameOf(id))}: price history</h2>
+    <p>A column for each time the list differed. Highlighted prices changed. A gap means the item was not among Apple's top purchases then.</p>
+    <div class="scroll"><table class="matrix"><tr><th>Item</th>${H.dates.map(d => `<th class="num">${month(d.date)}</th>`).join("")}</tr>
+    ${H.rows.map(r => { let prev = null; return `<tr><td>${esc(r.label)}</td>${H.dates.map((d, i) => { const v = r.cells[i];
+      if (!v) return `<td></td>`; const moved = prev && JSON.stringify(prev) !== JSON.stringify(v); prev = v;
+      return `<td class="num ${moved ? "moved" : ""}">${v.map(x => Number(x).toLocaleString("en-IN")).join(" / ")}</td>`; }).join("")}</tr>`; }).join("")}
+    </table></div>`;
+  }
+  return "";
 }
 
-function health() {
-  return `<section><h2>Source health</h2>
-  <p class="note">A source that fails, or parses without the fields it should have, is quarantined instead of diffed, so a broken scraper is never reported as a competitor removing its plans.</p>
-  <div class="scroll"><table><tr><th>Company</th><th>Source</th><th>Status</th><th>Last good</th><th>Detail</th></tr>
-  ${D.health.map(h => `<tr><td>${who(h.company)}</td><td>${esc(h.source.replace("_", " "))}</td>
-    <td class="${h.status === "ok" ? "ok" : "bad"}">${h.status === "ok" ? "✓ ok" : "⚠ " + esc(h.status)}</td>
-    <td class="small">${day(h.last_ok)}</td><td class="small">${esc(h.error || "")}</td></tr>`).join("")}
-  </table></div></section>`;
+function render() {
+  const L = lists(), bad = D.health.filter(h => h.status !== "ok").length, isCount = ["prices", "catalogue", "releases", "news"].includes(state.open);
+  const count = (id, n, label) => `<button class="count" role="tab" aria-selected="${state.open === id}" data-open="${id}"><b>${n}</b><span>${label}</span></button>`;
+  document.getElementById("app").innerHTML = `
+    <p class="checked">${D.companies.map(c => esc(c.name)).join(" and ")}, checked ${day(D.runs.last)}</p>
+    <h1>${headline()}</h1>
+    ${D.insights.length ? `<ul class="knowing">${D.insights.map(i => `<li><button data-open="${esc(i.open)}">${esc(i.text)}</button></li>`).join("")}</ul>` : ""}
+    <div class="sheet"><div class="versus">${D.companies.map(c => company(c.id)).join("")}</div>${ladder()}</div>
+    <div class="window"><b>What changed</b>
+      <select id="months" aria-label="Period">
+        <option value="12" ${state.months === 12 ? "selected" : ""}>in the last 12 months</option>
+        <option value="0" ${state.months === 0 ? "selected" : ""}>since tracking began</option></select></div>
+    <div class="changes">${timeline()}
+    <div class="counts" role="tablist">
+      ${count("prices", L.prices.length, one(L.prices, "price change", "price changes"))}
+      ${count("catalogue", L.catalogue.length, one(L.catalogue, "item added or dropped", "items added or dropped"))}
+      ${count("releases", L.releases.length, one(L.releases, "app release", "app releases"))}
+      ${count("news", L.news.length, one(L.news, "headline", "headlines"))}
+    </div>
+    ${isCount ? `<div class="panel">${panel()}</div></div>` : `</div><div class="changes alone"><div class="panel">${panel()}</div></div>`}
+    <footer><button data-open="sources" class="${bad ? "bad" : ""}">${bad ? bad + " of " + D.health.length + " sources need attention" : "All " + D.health.length + " sources working"}</button>
+      <span><a href="story.html">Read this as a story</a></span></footer>`;
+  try { history.replaceState(null, "", "#" + new URLSearchParams(Object.entries(state).filter(([, v]) => v !== null))); } catch (e) {}
 }
 
 document.title = "Competitor Watch: " + D.companies.map(c => c.name).join(" vs ");
-document.getElementById("app").innerHTML = header() + tiles() + headToHead() + priceLists() + history() + feed() + news() + health();
-["f-co", "f-cat", "f-sev"].forEach(id => document.getElementById(id).addEventListener("change", drawFeed));
-drawFeed();
+const app = document.getElementById("app");
+app.addEventListener("click", e => {
+  const open = e.target.closest("[data-open]"), row = e.target.closest("[data-trail]"), jump = e.target.closest("[data-jump]");
+  if (jump) { state.open = "prices"; state.months = 0; state.trail = jump.dataset.jump; render();
+    document.querySelector(".trail").scrollIntoView({behavior: "smooth", block: "center"}); }
+  else if (open) { const jump = !open.classList.contains("count"); state.open = open.dataset.open; state.trail = null; render();
+    if (jump) document.querySelector(".panel").scrollIntoView({behavior: "smooth", block: "nearest"}); }
+  else if (row && !e.target.closest("a")) { state.trail = state.trail === row.dataset.trail ? null : row.dataset.trail; render(); }
+});
+app.addEventListener("keydown", e => { const row = e.target.closest("[data-trail], [data-jump]");
+  if (row && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); row.dispatchEvent(new MouseEvent("click", {bubbles: true})); } });
+const tip = document.getElementById("tip");
+app.addEventListener("mousemove", e => { const el = e.target.closest("[data-tip]");
+  if (!el) return tip.classList.remove("on");
+  tip.textContent = el.dataset.tip; tip.classList.add("on");
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + "px";
+  tip.style.top = (e.clientY - tip.offsetHeight - 12 < 0 ? e.clientY + 18 : e.clientY - tip.offsetHeight - 12) + "px"; });
+app.addEventListener("mouseleave", () => tip.classList.remove("on"));
+app.addEventListener("change", e => { if (e.target.id === "months") { state.months = Number(e.target.value); render(); } });
+render();
 </script>
 </body>
 </html>

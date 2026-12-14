@@ -1,4 +1,4 @@
-from . import appstore, playstore, website
+from . import appstore, playstore, portfolio, website
 
 # source name -> (collector, config key that must be present on the company)
 SOURCES = {
@@ -6,4 +6,5 @@ SOURCES = {
     "appstore_page": (appstore.collect_page, "appstore_id"),
     "play_store": (playstore.collect, "play_package"),
     "website": (website.collect, "website"),
+    "portfolio": (portfolio.collect, "appstore_id"),
 }
