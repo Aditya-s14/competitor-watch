@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Competitor Watch</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f6f6f4; --surface: #ffffff; --line: #e4e4e0; --text: #191919; --muted: #666666;
+  --series-1: #257de0; --series-2: #f47230;
+  --high: #c62f30; --medium: #a66a00; --low: #666666; --good: #0b7a2a;
+  --mark: #fff3cf; --chip: #efefec;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #111111; --surface: #191919; --line: #2e2e2e; --text: #efefef; --muted: #9c9c9c;
+    --series-1: #338ced; --series-2: #e76624;
+    --high: #eb6263; --medium: #d28e05; --low: #9c9c9c; --good: #0aac23;
+    --mark: #3d3312; --chip: #262626;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
+h1 { font-size: 24px; margin: 0 0 4px; letter-spacing: -0.01em; }
+h2 { font-size: 16px; margin: 0 0 4px; }
+.sub, .note { color: var(--muted); }
+.note { font-size: 12.5px; margin: 0 0 12px; max-width: 80ch; }
+section { background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  padding: 18px 20px; margin-top: 16px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; }
+.c0 { background: var(--series-1); } .c1 { background: var(--series-2); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 16px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.tile b { display: block; font-size: 26px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.tile span { color: var(--muted); font-size: 12.5px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 24px; }
+.chip { display: inline-block; background: var(--chip); border-radius: 999px; padding: 1px 9px;
+  font-size: 11.5px; margin: 0 4px 2px 0; white-space: nowrap; }
+.sev { font-weight: 600; font-size: 11.5px; letter-spacing: .03em; white-space: nowrap; }
+.sev.high { color: var(--high); } .sev.medium { color: var(--medium); } .sev.low { color: var(--low); }
+.ok { color: var(--good); font-weight: 600; } .bad { color: var(--high); font-weight: 600; }
+.filters { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+select { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 6px; padding: 5px 8px; }
+.matrix td, .matrix th { font-size: 12.5px; padding: 5px 8px; }
+.matrix td:first-child, .matrix th:first-child { white-space: nowrap; position: sticky; left: 0; background: var(--surface); }
+.matrix td.changed { background: var(--mark); font-weight: 600; }
+.matrix td.empty { color: var(--line); }
+.matrix th.live { color: var(--text); }
+a { color: inherit; }
+.feed td:nth-child(1) { white-space: nowrap; color: var(--muted); }
+.small { font-size: 12.5px; color: var(--muted); }
+.empty-state { color: var(--muted); padding: 10px 0; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const D = /*__DATA__*/null;
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const inr = v => Array.isArray(v) ? v.map(inr).join(" / ") : "₹" + Number(v).toLocaleString("en-IN");
+const day = s => s ? new Date(s).toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"}) : "–";
+const idx = Object.fromEntries(D.companies.map((c, i) => [c.id, i]));
+const who = id => `<span class="dot c${idx[id]}"></span>${esc(D.companies[idx[id]].name)}`;
+const big = n => n >= 1e7 ? (n / 1e7).toFixed(1) + " Cr" : n >= 1e5 ? (n / 1e5).toFixed(1) + " L" : Number(n).toLocaleString("en-IN");
+const fact = (id, key) => (D.current[id].facts[key] || {});
+const last = (id, m) => { const s = D.metrics[id][m]; return s && s.length ? s[s.length - 1][1] : null; };
+const sevLabel = {high: "HIGH", medium: "MEDIUM", low: "LOW"};
+
+function header() {
+  const bad = D.health.filter(h => h.status !== "ok").length;
+  const first = D.companies.map(c => (D.history[c.id].dates[0] || {}).date).filter(Boolean).sort()[0];
+  return `<h1>Competitor Watch: ${D.companies.map(c => esc(c.name)).join(" vs ")}</h1>
+  <div class="sub">Last checked ${day(D.runs.last)} · ${D.runs.n} automated run${D.runs.n == 1 ? "" : "s"} ·
+  price history back to ${day(first)} ·
+  <span class="${bad ? "bad" : "ok"}">${bad ? "⚠ " + bad + " source(s) need attention" : "✓ all " + D.health.length + " sources healthy"}</span></div>`;
+}
+
+function tiles() {
+  const since = new Date(Date.now() - 365 * 864e5).toISOString();
+  const recent = D.changes.filter(c => c.effective_at >= since);
+  const price = recent.filter(c => c.change_type.startsWith("price_"));
+  const t = (n, label) => `<div class="tile"><b>${n}</b><span>${label}</span></div>`;
+  return `<div class="tiles">
+    ${t(price.length, "price changes on listed items, last 12 months")}
+    ${t(recent.filter(c => c.change_type === "iap_listed").length, "new items entering the price list, last 12 months")}
+    ${t(recent.filter(c => c.change_type === "release").length, "app releases observed, last 12 months")}
+    ${t(D.news.filter(n => /pricing|launch/.test(n.tags)).length, "recent headlines tagged pricing or launch")}
+  </div>`;
+}
+
+function model(id) {
+  const p = D.current[id].prices, coins = p.filter(x => x.kind === "coin_pack").length;
+  const subs = p.filter(x => x.kind === "subscription").length;
+  if (!p.length) return "–";
+  const lead = coins > subs ? "Pay-per-episode coins" : "Subscription";
+  return `${lead} <span class="small">(${subs} subscription, ${coins} coin SKUs in top list)</span>`;
+}
+
+function headToHead() {
+  const rows = [
+    ["Monetisation model", id => model(id)],
+    ["Cheapest listed purchase", id => { const v = D.current[id].prices.flatMap(p => p.prices); return v.length ? inr(Math.min(...v)) : "–"; }],
+    ["Lowest effective monthly subscription", id => {
+      const v = D.current[id].prices.filter(p => p.per_month).flatMap(p => p.per_month.map(m => [m, p.label]));
+      const flat = D.current[id].prices.filter(p => p.kind === "subscription" && !p.months);
+      if (v.length) { v.sort((a, b) => a[0] - b[0]); return `${inr(v[0][0])}/mo <span class="small">(${esc(v[0][1])})</span>`; }
+      return flat.length ? `${inr(flat[0].prices)} <span class="small">(${esc(flat[0].label)}, period not stated)</span>` : "–"; }],
+    ["Google Play price band", id => { const v = fact(id, "play_iap_range").value; return v ? `${inr(v[0])} – ${inr(v[1])}` : "–"; }],
+    ["Web offer", id => esc(fact(id, "web:trial_offer").value || "none detected")],
+    ["Latest iOS release", id => { const f = fact(id, "ios_version"); return f.value ? `${esc(f.value)} <span class="small">· ${day((f.detail || {}).released)}</span>` : "–"; }],
+    ["iOS release notes", id => `<span class="small">${esc(((fact(id, "ios_version").detail || {}).notes || "–").slice(0, 220))}</span>`],
+    ["Latest Android update", id => day(fact(id, "android_updated").value)],
+    ["Android release notes", id => `<span class="small">${esc(((fact(id, "android_updated").detail || {}).notes || "–").slice(0, 220))}</span>`],
+    ["Google Play installs", id => last(id, "play_installs") ? big(last(id, "play_installs")) : "–"],
+    ["Rating (App Store / Play)", id => `${last(id, "ios_rating") ?? "–"} / ${last(id, "play_rating") ?? "–"}`],
+    ["Store positioning", id => esc(fact(id, "ios_title").value || "–")],
+  ];
+  return `<section><h2>Head to head, today</h2>
+  <p class="note">Latest value of every tracked field, straight from the newest good snapshot of each source.</p>
+  <div class="scroll"><table><tr><th></th>${D.companies.map(c => `<th>${who(c.id)}</th>`).join("")}</tr>
+  ${rows.map(([label, fn]) => `<tr><th>${label}</th>${D.companies.map(c => `<td>${fn(c.id)}</td>`).join("")}</tr>`).join("")}
+  </table></div></section>`;
+}
+
+function priceLists() {
+  const kind = {subscription: "Subscription", coin_pack: "Coin pack", other: "Other"};
+  return `<section><h2>Current price list</h2>
+  <p class="note">Top in-app purchases as published on the App Store (India). “Per month” spreads longer plans over their billing period so plans of different lengths compare fairly. Several prices on one name are separate SKUs sharing that name.</p>
+  <div class="grid2">${D.companies.map(c => `<div><h2>${who(c.id)}</h2><div class="scroll"><table>
+    <tr><th>Item</th><th>Type</th><th class="num">Price</th><th class="num">Per month</th></tr>
+    ${D.current[c.id].prices.map(p => `<tr><td>${esc(p.label)}</td><td>${kind[p.kind] || "–"}</td>
+      <td class="num">${inr(p.prices)}</td><td class="num">${p.per_month ? inr(p.per_month) : "–"}</td></tr>`).join("")
+      || `<tr><td colspan="4" class="empty-state">No prices captured yet.</td></tr>`}
+  </table></div></div>`).join("")}</div></section>`;
+}
+
+function history() {
+  return `<section><h2>Price history</h2>
+  <p class="note">One column each time the price list differed from the previous snapshot, plus the latest. Older columns are archived copies of the same App Store page from the Internet Archive, parsed by the same parser; the newest columns are this tracker's own runs. A highlighted cell differs from the previous time that item was seen. A blank means the item was not in Apple's top list that day, which can reflect popularity as well as availability.</p>
+  ${D.companies.map(c => { const H = D.history[c.id];
+    if (!H.dates.length) return `<h2>${who(c.id)}</h2><div class="empty-state">No snapshots yet.</div>`;
+    return `<h2 style="margin-top:14px">${who(c.id)}</h2><div class="scroll"><table class="matrix">
+    <tr><th>Item</th>${H.dates.map(d => `<th class="num ${d.origin === "live" ? "live" : ""}">${esc(d.date.slice(0, 7))}</th>`).join("")}</tr>
+    ${H.rows.map(r => { let prev = null;
+      return `<tr><td>${esc(r.label)}</td>${H.dates.map((d, i) => { const v = r.cells[i];
+        if (!v) return `<td class="num empty">·</td>`;
+        const changed = prev && JSON.stringify(prev) !== JSON.stringify(v); prev = v;
+        return `<td class="num ${changed ? "changed" : ""}">${v.map(x => Number(x).toLocaleString("en-IN")).join("/")}</td>`; }).join("")}</tr>`; }).join("")}
+    </table></div>`; }).join("")}</section>`;
+}
+
+function feed() {
+  const opt = (v, l) => `<option value="${v}">${l}</option>`;
+  return `<section><h2>Change log</h2>
+  <p class="note">Every difference between two consecutive good snapshots of a source. HIGH: a listed price or offer changed. MEDIUM: an item entered or left the list, positioning text changed, or a release with real notes. LOW: routine release.</p>
+  <div class="filters">
+    <select id="f-co">${opt("", "All companies")}${D.companies.map(c => opt(c.id, esc(c.name))).join("")}</select>
+    <select id="f-cat">${opt("", "All categories")}${opt("pricing", "Pricing")}${opt("product", "Product")}${opt("offer", "Offers")}</select>
+    <select id="f-sev">${opt("", "All severities")}${opt("high", "High")}${opt("medium", "Medium")}${opt("low", "Low")}</select>
+  </div><div class="scroll"><table class="feed" id="feed"></table></div></section>`;
+}
+
+function drawFeed() {
+  const co = document.getElementById("f-co").value, cat = document.getElementById("f-cat").value,
+        sev = document.getElementById("f-sev").value;
+  const rows = D.changes.filter(c => (!co || c.company === co) && (!cat || c.category === cat) && (!sev || c.severity === sev));
+  document.getElementById("feed").innerHTML =
+    `<tr><th>Seen</th><th>Company</th><th>Severity</th><th>What changed</th><th>Compared with</th><th>Source</th></tr>` +
+    (rows.map(c => `<tr><td>${day(c.effective_at)}</td><td>${who(c.company)}</td>
+      <td><span class="sev ${c.severity}">${sevLabel[c.severity]}</span></td><td>${esc(c.summary)}</td>
+      <td class="small">${day(c.previous_at)}</td>
+      <td class="small">${esc(c.source.replace("_", " "))}${c.origin === "wayback" ? " (archive)" : ""}</td></tr>`).join("")
+     || `<tr><td colspan="6" class="empty-state">No changes match. The first run only sets a baseline; changes appear from the second run on.</td></tr>`);
+}
+
+function news() {
+  return `<section><h2>In the news</h2>
+  <p class="note">Headlines from Google News, tagged by keyword. Catches launches, pricing moves and funding that never touch a pricing page.</p>
+  <div class="scroll"><table>
+  <tr><th>Date</th><th>Company</th><th>Headline</th><th>Tags</th></tr>
+  ${D.news.slice(0, 30).map(n => `<tr><td class="small" style="white-space:nowrap">${day(n.published_at)}</td><td style="white-space:nowrap">${who(n.company)}</td>
+    <td><a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.title)}</a> <span class="small">· ${esc(n.publisher)}</span></td>
+    <td>${n.tags.split(",").filter(Boolean).map(t => `<span class="chip">${esc(t)}</span>`).join("")}</td></tr>`).join("")
+    || `<tr><td colspan="4" class="empty-state">No headlines yet.</td></tr>`}
+  </table></div></section>`;
+}
+
+function health() {
+  return `<section><h2>Source health</h2>
+  <p class="note">A source that fails, or parses without the fields it should have, is quarantined instead of diffed, so a broken scraper is never reported as a competitor removing its plans.</p>
+  <div class="scroll"><table><tr><th>Company</th><th>Source</th><th>Status</th><th>Last good</th><th>Detail</th></tr>
+  ${D.health.map(h => `<tr><td>${who(h.company)}</td><td>${esc(h.source.replace("_", " "))}</td>
+    <td class="${h.status === "ok" ? "ok" : "bad"}">${h.status === "ok" ? "✓ ok" : "⚠ " + esc(h.status)}</td>
+    <td class="small">${day(h.last_ok)}</td><td class="small">${esc(h.error || "")}</td></tr>`).join("")}
+  </table></div></section>`;
+}
+
+document.title = "Competitor Watch: " + D.companies.map(c => c.name).join(" vs ");
+document.getElementById("app").innerHTML = header() + tiles() + headToHead() + priceLists() + history() + feed() + news() + health();
+["f-co", "f-cat", "f-sev"].forEach(id => document.getElementById(id).addEventListener("change", drawFeed));
+drawFeed();
+</script>
+</body>
+</html>

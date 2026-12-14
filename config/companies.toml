@@ -1,0 +1,31 @@
+# Everything the tracker watches is declared here. Adding a competitor means
+# adding a [[company]] block: no code changes.
+
+[settings]
+country = "in"
+currency = "₹"
+user_agent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
+request_timeout = 30
+news_max_age_days = 120
+
+[[company]]
+id = "kukufm"
+name = "Kuku FM"
+color = "#2a78d6"
+appstore_id = "1551919780"
+play_package = "com.vlv.aravali"
+website = "https://kukufm.com/"
+news_query = '"Kuku FM" OR "KukuFM"'
+# Named regexes run against the visible text of the website. Group 1 is the value.
+[company.web_patterns]
+trial_offer = '(\d+ Day Free Trial[^!.]{0,80}?₹\s?\d+)'
+
+[[company]]
+id = "pocketfm"
+name = "Pocket FM"
+color = "#1baa6c"
+appstore_id = "1538433480"
+play_package = "com.radio.pocketfm"
+website = "https://www.pocketfm.com/"
+news_query = '"Pocket FM" OR "PocketFM"'
+[company.web_patterns]
