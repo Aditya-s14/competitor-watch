@@ -2,9 +2,15 @@
 
 An automated system that tracks competitor pricing and product updates for two direct rivals in Indian audio entertainment. Every day it collects from public sources, stores what changed, and turns the data into a short list of findings, a dashboard, CSV exports and an alert.
 
-**See it live:** [dashboard](https://aditya-s14.github.io/competitor-watch/) and [the same data as a scroll story](https://aditya-s14.github.io/competitor-watch/story.html).
+<a href="https://aditya-s14.github.io/competitor-watch/story.html"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/story-dark.jpg"><img src="docs/img/story-light.jpg" alt="The story page opens on the three latest price changes as price tags, old price struck through"></picture></a>
 
-It runs on the Python standard library alone (3.9 or newer): no packages to install, no API keys, no server.
+**[Open the dashboard](https://aditya-s14.github.io/competitor-watch/)** &nbsp;|&nbsp; **[Read it as a scroll story](https://aditya-s14.github.io/competitor-watch/story.html)** &nbsp;|&nbsp; [![Daily run](https://github.com/Aditya-s14/competitor-watch/actions/workflows/track.yml/badge.svg)](https://github.com/Aditya-s14/competitor-watch/actions/workflows/track.yml)
+
+| 8 | 4 years | 5 to 7 s | 0 | 23 |
+|:-:|:-:|:-:|:-:|:-:|
+| public sources | of price history | per full run | packages or API keys | tests |
+
+It runs on the Python standard library alone (3.9 or newer), with no server.
 
 ```
 python3 -m tracker run        # collect, detect changes, rebuild dashboard, write alert digest
@@ -31,6 +37,8 @@ Price history, rebuilt from archived copies of each App Store page back to Janua
 | May 2024 → Jan 2025 | Kuku FM | Free Trial Quarterly rose ₹249 → ₹349 (+40%) |
 | 2025 → 2026 | Kuku FM | Quarterly Premium gained ₹499 and ₹699 price points next to ₹299 |
 | Nov 2025 → Mar 2026 | Pocket FM | Pocket Premium rose ₹109 → ₹129 (+18%) |
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/prices-dark.jpg"><img src="docs/img/prices-light.jpg" alt="A chapter of the story: Pocket FM's two price rises as tags above a timeline"></picture>
 
 The two monetise differently. Kuku FM sells subscriptions (₹99 monthly, ₹899 yearly, which is ₹75 a month). Pocket FM sells coins to unlock episodes: eight of its nine top purchases are coin packs from ₹9, with one ₹129 subscription.
 
@@ -59,25 +67,18 @@ Because the sources are app stores, the system works for any consumer app. To ch
 
 ## How it works
 
-```
-config/companies.toml
-        │
-        ▼
-   collectors (all fetched at once)
-        │
-        ▼
- normalised facts ──► health check ──► snapshots, stored only when something differs (SQLite)
-                                            │
-                                            ▼
-                                      diff engine ──► changes
-                                            │
-                                            ▼
-                                     insight rules ──► findings
-                                            │
-                    ┌───────────────────────┼──────────────────────┐
-                    ▼                       ▼                      ▼
-            docs/index.html        data/exports/*.csv        alert digest
-                                                          (file, Slack optional)
+```mermaid
+flowchart TD
+    cfg["config/companies.toml"] --> col["Collectors<br/>all sources fetched at once"]
+    col --> facts["Normalised facts"]
+    facts --> health{"Health check"}
+    health -- "fields missing" --> q["Quarantined<br/>never compared"]
+    health -- "ok" --> snap[("Snapshots in SQLite<br/>stored only when something differs")]
+    snap --> diff["Diff engine"] --> changes["Change log with severity"]
+    changes --> ins["Insight rules"] --> out["Findings"]
+    out --> dash["Dashboard and story<br/>docs/"]
+    out --> csv["CSV exports<br/>data/exports/"]
+    out --> alert["Alert digest<br/>file, Slack optional"]
 ```
 
 1. **Collect.** Each collector fetches one source and returns facts in one shape: category (pricing, product, offer, metric), key, value, plus context.
@@ -140,6 +141,8 @@ The system is meant to run every day for years at no cost, so each part does the
 
 [docs/index.html](docs/index.html) is one static file, rebuilt on every run. It is built to be read in ten seconds and explored for ten minutes:
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/dashboard-dark.jpg"><img src="docs/img/dashboard-light.jpg" alt="The dashboard: one-sentence answer, four findings, the two companies side by side and every price on one ruler"></picture>
+
 - one sentence that answers "did a price change?"
 - up to four findings, each opening its evidence
 - the two companies side by side, with every current price as a dot on one ruler
@@ -149,6 +152,8 @@ The system is meant to run every day for years at no cost, so each part does the
 ## The story page
 
 [docs/story.html](docs/story.html) tells the same data as a scroll story, for someone who wants the narrative before the detail. It opens on the latest re-prices as price tags, old price struck through. Then one stage stays in view and changes as the reader scrolls: every price on a ruler, each company's re-prices as tags above a timeline, the apps each company has shipped, and revenue rank. The chapters and their wording are generated from the data on every run, and a chapter is left out when its data is missing, so the story stays true as the market moves.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/apps-dark.jpg"><img src="docs/img/apps-light.jpg" alt="A chapter of the story: every app each company has shipped, as tiles"></picture>
 
 ## Automation
 
