@@ -2,9 +2,9 @@
 
 An automated system that tracks competitor pricing and product updates for two direct rivals in Indian audio entertainment. Every day it collects from public sources, stores what changed, and turns the data into a short list of findings, a dashboard, CSV exports and an alert.
 
-<a href="https://aditya-s14.github.io/competitor-watch/story.html"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/story-dark.jpg"><img src="docs/img/story-light.jpg" alt="The story page opens on the three latest price changes as price tags, old price struck through"></picture></a>
+<a href="https://aditya-s14.github.io/competitor-watch/docs/story.html"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/story-dark.jpg"><img src="docs/img/story-light.jpg" alt="The story page opens on the three latest price changes as price tags, old price struck through"></picture></a>
 
-**[Open the dashboard](https://aditya-s14.github.io/competitor-watch/)** &nbsp;|&nbsp; **[Read it as a scroll story](https://aditya-s14.github.io/competitor-watch/story.html)** &nbsp;|&nbsp; [![Daily run](https://github.com/Aditya-s14/competitor-watch/actions/workflows/track.yml/badge.svg)](https://github.com/Aditya-s14/competitor-watch/actions/workflows/track.yml)
+**[Open the dashboard](https://aditya-s14.github.io/competitor-watch/docs/)** &nbsp;|&nbsp; **[Read it as a scroll story](https://aditya-s14.github.io/competitor-watch/docs/story.html)** &nbsp;|&nbsp; [![Daily run](https://github.com/Aditya-s14/competitor-watch/actions/workflows/track.yml/badge.svg)](https://github.com/Aditya-s14/competitor-watch/actions/workflows/track.yml)
 
 | 8 | 4 years | 5 to 7 s | 0 | 23 |
 |:-:|:-:|:-:|:-:|:-:|
