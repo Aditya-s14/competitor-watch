@@ -1,4 +1,6 @@
 effective_at,previous_at,company,category,change_type,severity,item,old,new,delta_pct,source,origin,summary
+2026-12-15T23:37:30+00:00,2026-12-14T07:26:16+00:00,Pocket FM,product,release,medium,iOS app version,"""3.47.1""","""3.48.0""",,appstore_page,live,"iOS release 3.48.0: Meet the new Player. It’s where every story happens, so it seemed the right place to start. The look is fresh, and your episodes sound just the way you left the"
+2026-12-15T23:37:30+00:00,2026-12-14T07:26:16+00:00,Kuku FM,offer,offer_added,medium,Trial offer (seen from abroad),null,"""7 Day Free Trial of exclusive premium membership for just $2""",,website,live,New offer: 7 Day Free Trial of exclusive premium membership for just $2
 2026-12-14T07:20:59+00:00,2026-12-14T06:38:44+00:00,Kuku FM,pricing,iap_listed,medium,800 coins + 1600 coins free,null,[399.0],,appstore_page,live,"800 coins + 1600 coins free first seen on the price list, at ₹399"
 2026-12-14T07:20:59+00:00,2026-12-14T06:38:44+00:00,Kuku FM,pricing,iap_listed,medium,80 coins + 90 coins free,null,[39.0],,appstore_page,live,"80 coins + 90 coins free back on the price list, at ₹39"
 2026-12-14T07:20:59+00:00,2026-12-14T06:38:44+00:00,Kuku FM,pricing,iap_listed,medium,400 coins + 600 coins free,null,[199.0],,appstore_page,live,"400 coins + 600 coins free first seen on the price list, at ₹199"
